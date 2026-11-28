@@ -1,8 +1,8 @@
 # KYB Fraud and Collusion Networks with a Heterogeneous GNN
 
-CS 725 Foundations of Machine Learning, IIT Bombay
+A project under course, CS 725 Foundations of Machine Learning, IIT Bombay
 
-**Team:** Ansh Panchal · Shreepad Murthy · Vipul Yadav · Shubh Karman Singh
+**Team:** Shubh Karman Singh · Ansh Panchal · Shreepad Murthy · Vipul Yadav
 
 For every new business-loan application, one heterogeneous graph neural network (HGNN) gives two answers:
 
