@@ -1,0 +1,593 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,longtable,tabularx,array}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[colorlinks=true,linkcolor=NavyBlue,urlcolor=NavyBlue]{hyperref}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\sloppy
+\setlength{\emergencystretch}{3em}
+\setlist{itemsep=0.2em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.15}
+
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize,breaklines=true,
+  columns=fullflexible,keepspaces=true,frame=single,rulecolor=\color{black!25},
+  backgroundcolor=\color{black!3},commentstyle=\color{ForestGreen},
+  keywordstyle=\color{NavyBlue}\bfseries,stringstyle=\color{BrickRed},
+  showstringspaces=false,xleftmargin=2pt,xrightmargin=2pt}
+
+\newtcolorbox{keybox}[1][]{colback=NavyBlue!5,colframe=NavyBlue!70,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+\newtcolorbox{warnbox}[1][]{colback=BrickRed!5,colframe=BrickRed!70,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+\newtcolorbox{sayit}[1][]{colback=ForestGreen!5,colframe=ForestGreen!70,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+
+% Small "where in the code" box used for every step
+\newtcolorbox{codeloc}{colback=Goldenrod!8,colframe=Goldenrod!80!black,boxrule=0.5pt,arc=2pt,
+  left=4pt,right=4pt,top=2pt,bottom=2pt,fontupper=\small}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Slide 5 Guide}
+\rhead{\small End-to-end data flow}
+\cfoot{\thepage}
+
+\title{\textbf{Slide 5: End-to-End Data Flow}\\[0.3em]
+\large From raw applications to a fraud score and a linked ring\\
+\normalsize What each box means and where it lives in the code}
+\author{CS 725 KYB Collusion Study}
+\date{Code references: \code{KYB_HGNN_Collusion_Model.ipynb} (cells written as In~[n]) and \code{gen_full.py} (line numbers)}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+%=====================================================================
+\section{The slide in one paragraph}
+
+Slide~5 shows the whole system as two lanes. The \textbf{top lane is training}: it uses only the 6,400 fit (training)
+applications to build a graph of applications and the people who handled them, train the heterogeneous graph neural
+network (HGNN) on their fraud labels, and find collusion rings. The products of training (the model's weights, the actor
+embeddings, the ring centres and members, and the alert threshold) are kept as \emph{artefacts}. The \textbf{bottom lane is
+inference}: a new application is plugged into the existing graph through the people it shares with past applications, passed
+once through the trained model, and given two answers: a fraud score (alert or not) and the ring it is closest to. Both go onto
+an analyst's risk card. Nothing is retrained for a new application.
+
+\begin{keybox}[How the code is organised]
+The final notebook runs the whole slide in order. Its sections line up with the slide like this:
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{XlX}
+\toprule
+Notebook section & Cell & Slide 5 step \\
+\midrule
+\S2 Data & In [2] & 1 Source data \\
+\S3 Split, \S4 Feature groups, \S5 Signal quality & In [3]--[5] & 2 Audit and split \\
+\S6 Heterogeneous graph & In [6] & 3 Graph, and 8 Attach (inference edges) \\
+\S7 Model and training, evaluation helpers & In [7]--[8] & 4 Train, 6 Threshold, 9 Forward pass, 11 Score \\
+\S8 Ring discovery and linkage & In [9] & 5 Discover rings, 10 Ring linkage \\
+\S9 Experiment A (runs everything) & In [10]--[12] & Steps 4--11 executed \\
+\S10 Worked example & In [13] & 7--12 for one application \\
+\bottomrule
+\end{tabularx}
+\end{center}
+The data itself comes from \code{gen_full.py}, which In~[2] runs.
+\end{keybox}
+
+%=====================================================================
+\section{The slide redrawn}
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners,minimum width=2.4cm,minimum height=1.0cm,font=\scriptsize,align=center,fill=NavyBlue!6},
+  dark/.style={box,fill=NavyBlue!70,text=white},
+  gold/.style={box,fill=Goldenrod!35},
+  art/.style={box,fill=black!6,minimum width=11.5cm},
+  >=Stealth, node distance=0.35cm]
+\node[font=\small\bfseries] at (5.7,1.2) {TRAINING (fit data only)};
+\node[box] (s1) at (0,0) {1 Source data\\10,000 $\times$ 96};
+\node[box,right=of s1] (s2) {2 Audit and split\\6,400 / 1,600 / 2,000};
+\node[box,right=of s2] (s3) {3 Heterogeneous\\graph};
+\node[dark,right=of s3] (s4) {4 Train\\the HGNN};
+\node[box,right=of s4] (s5) {5 Discover\\rings};
+\draw[->] (s1)--(s2); \draw[->] (s2)--(s3); \draw[->] (s3)--(s4); \draw[->] (s4)--(s5);
+\node[art,minimum width=7.6cm] (s6) at (7.55,-1.7) {6 Training artefacts: HGNN weights, actor embeddings,\\ring centres and members, alert threshold};
+\draw[->,dashed] (s4.south)--(s4.south|-s6.north);
+\draw[->,dashed] (s5.south)--(s5.south|-s6.north);
+\node[font=\small\bfseries,anchor=west,align=left] at (0.5,-3.0) {INFERENCE\\[-1pt]{\scriptsize\mdseries each new application, no retraining}};
+\node[box] (s7) at (0,-4.4) {7 New\\application};
+\node[box,right=of s7] (s8) {8 Attach\\to graph};
+\node[dark,right=of s8] (s9) {9 HGNN\\forward pass};
+\node[gold,right=of s9,yshift=0.65cm] (s11) {11 Fraud score\\$\ge$ threshold?};
+\node[gold,right=of s9,yshift=-0.65cm] (s10) {10 Ring linkage\\nearest centre};
+\node[gold,right=of s11,yshift=-0.65cm] (s12) {12 Analyst\\risk card};
+\draw[->] (s7)--(s8); \draw[->] (s8)--(s9); \draw[->] (s9)--(s11); \draw[->] (s9)--(s10);
+\draw[->] (s11)--(s12); \draw[->] (s10)--(s12);
+\draw[->,dashed] (s2.south) -- ++(0,-0.45) -| node[pos=0.75,right,font=\tiny]{held-out apps} (s7.north);
+\draw[->,dashed] (s6.south-|s9.north) -- node[right,font=\tiny]{weights} (s9.north);
+\end{tikzpicture}
+
+\small Solid arrows: data flow. Dashed arrows: artefacts from training. Dark boxes: the HGNN. Gold boxes: model outputs.
+\end{center}
+
+The slide's dashed labels are: \emph{held-out apps} (from the split to the new application), \emph{fit graph} (from the graph to
+``attach''), \emph{weights} (from training to the forward pass) and \emph{centroids} (from ring discovery to ring linkage).
+
+%=====================================================================
+\section{All twelve steps at a glance}
+
+\begin{center}
+\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{4.8cm}}
+\toprule
+Step & What it does & Where in the code \\
+\midrule
+\endhead
+1 Source data & Creates or loads 10,000 applications with 96 columns and 120 frauds. & \code{gen_full.py}; notebook In~[2] \\
+2 Audit and split & Removes columns that leak the answer; splits into fit / validation / test. & In~[3] split; In~[4] column groups; In~[5] \code{encode_base}, \code{degrade} \\
+3 Heterogeneous graph & Makes nodes for applications and 9 kinds of people; 18 edge types. & In~[6]: \code{actors}, \code{edges}, \code{deg}, \code{edge_dict} \\
+4 Train the HGNN & Learns from fit labels with a weighted loss; keeps the best epoch by validation PR-AUC. & In~[7]: \code{HGNN}, \code{train_hgnn}; run in In~[10] \\
+5 Discover rings & k-means on fit-application embeddings; mostly-fraud clusters are rings. & In~[9]: \code{rings_from_embeddings}; run in In~[11] \\
+6 Training artefacts & What is kept: weights, embeddings, ring centres, members, threshold. & \code{model_main}, \code{km}, \code{ring_members}, \code{pick_threshold} (In~[8]) \\
+7 New application & A validation or test application: its attributes and actor IDs. & \code{val_idx}, \code{test_idx} (In~[3]); rows of \code{x_base} (In~[10]) \\
+8 Attach to graph & Connects it to known people; it receives but does not send. & \code{edge_dict("infer")} (In~[6]) \\
+9 Forward pass & Two relation-specific SAGE layers give its embedding and fraud logit. & \code{model(x_app, ed_in)} at the end of \code{train_hgnn} (In~[7]) \\
+10 Ring linkage & Assigns its embedding to the nearest ring centre. & \code{km.predict} in \code{rings_from_embeddings}; \code{linkage_summary} (In~[9]) \\
+11 Fraud score & Probability above the validation threshold raises an alert. & \code{torch.sigmoid}; \code{evaluate} (In~[8]) \\
+12 Risk card & Score, alert, ring, and each linked person with their history. & Worked example, In~[13] \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+%=====================================================================
+\section{Top lane: training}
+
+\subsection*{Step 1. Source data}
+
+\textbf{In brief.} The synthetic data: 10,000 business-loan applications, 96 columns, 120 confirmed frauds (1.2\%).
+
+\textbf{In more detail.} \code{gen_full.py} fixes the random seed (\code{np.random.seed(42)}, line 5), so the data is identical every
+time. It assigns 120 frauds across three types (line 18): Collusive Ring 50, Synthetic Shell 40, Bust Out 30. It then fills columns
+in blocks: identity and demographics, the people who handled each loan (lines 74--83), document and KYB checks (from line 86),
+workflow telemetry (from line 150), bureau and financial ratios (from line 201), shared-entity counts, model-output columns, and
+post-disbursement columns. Line 358 builds the table.
+
+Two generator choices drive every later result:
+\begin{itemize}
+\item \textbf{Fraud-only people.} For fraud cases, actor IDs come from small fixed pools. For example, CA auditors CA\_1--3 are given only to Collusive Ring and
+Synthetic Shell cases; clean cases get CA\_10--499.
+\item \textbf{Label-dependent columns.} Many columns are drawn from a different distribution for fraud. For example, the document tampering score averages about
+0.05 for clean applications and about 0.8 for ring and shell frauds (line 96).
+\end{itemize}
+
+\begin{codeloc}
+\textbf{Code:} \code{gen_full.py} (whole file). Notebook \S2, In~[2]:
+\code{exec(open(GENERATOR).read()...)} runs the generator and prints \code{shape: (10000, 96)}, \texttt{frauds: 120 (1.2\%)}.
+\end{codeloc}
+
+\begin{sayit}[What to say]
+We start with a synthetic dataset, because real fraud data is confidential. It has ten thousand business-loan applications, each with 96 pieces of information, and 120 of them are confirmed frauds, which is just 1.2 percent. The frauds come in three types: collusion rings, fake shell companies, and borrow-and-vanish cases. For every application we also know who handled it, such as the broker, the auditor and the approver.
+\end{sayit}
+
+\subsection*{Step 2. Audit and split}
+
+\textbf{In brief.} Throw away anything that would not exist at decision time or that gives away the answer, then split the data three ways.
+
+\textbf{The audit (In~[4]).} Columns are put into groups:
+\begin{itemize}
+\item \textbf{IDs} (application and the 11 actor roles): never used as input columns. Nine roles build the graph in Step~3.
+\item \textbf{Post-disbursement} (10): removed, because they describe what happened after the money was paid.
+\item \textbf{Fraud-model outputs} (4): removed, because feeding a model's output back in is circular.
+\item \textbf{Sanctioned amount}: removed, because it is part of the decision.
+\item \textbf{6 base attributes}: constitution, city tier, sector, office type, owner age, Udyam flag. These are used in every run.
+\item \textbf{52 label-dependent upstream signals}: used only in Experiment B (slide~8), after being weakened on purpose by \code{degrade} (In~[5]).
+\end{itemize}
+
+\textbf{The split (In~[3]).} Two stratified 80/20 splits, so every part keeps the 1.2\% fraud rate:
+
+\begin{center}
+\small
+\begin{tabular}{lrrl}
+\toprule
+Part & Applications & Frauds & Role on the slide \\
+\midrule
+Fit & 6,400 & 77 & Feeds the top lane \\
+Validation & 1,600 & 19 & Chooses the best epoch and the threshold \\
+Test & 2,000 & 24 & The ``held-out apps'' that enter the bottom lane \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Encoding (In~[5]).} \code{encode_base} one-hot encodes the 4 categories and standardises owner age using the \emph{fit} mean and
+standard deviation, giving 15 numbers per application. (Experiment B's \code{encode} does the same for all 67 columns, giving 84 numbers.)
+
+\begin{codeloc}
+\textbf{Code:} In~[3] \code{train_test_split(..., stratify=y)} twice; In~[4] \code{ID_COLS}, \code{POST_DISBURSEMENT}, \code{MODEL_OUTPUTS},
+\code{BASE_FEATURES}, \code{LABEL_DEPENDENT}; In~[5] \code{encode_base}, \code{encode}, \code{degrade}.
+\end{codeloc}
+
+\begin{sayit}[What to say]
+Next we clean and split the data. We remove anything the bank would not have at the moment of the decision, such as what happened after the money was paid out, and anything that would give the answer away. Then we split the applications three ways, keeping the same fraud rate in each part: 6,400 for training, 1,600 for validation, and 2,000 for the final test. The test set is kept aside until the very end.
+\end{sayit}
+
+\subsection*{Step 3. Heterogeneous graph}
+
+\textbf{In brief.} Turn the data into a graph with two kinds of things: applications, and the people who handled them.
+
+\textbf{In more detail.}
+\begin{itemize}
+\item \textbf{Nodes:} applications, plus 9 actor roles (borrower, DSA, field agent, CA auditor, legal agent, underwriter, approver, disbursement ops,
+collections). Guarantor and mule-account links are excluded, because the generator gives them only to frauds (the ``strict'' graph).
+\item \textbf{Edges:} ``application $\to$ person'' for each role, and the reverse, ``person $\to$ application''. That is 18 edge types, each later given its own weights.
+\item \textbf{Actor nodes come from fit applications only:} 8,326 in total (6,383 of them borrowers). Each actor also stores its fit degree (how many fit
+applications it handled).
+\item Two edge lists are kept per role: \emph{fit edges} (for training) and \emph{all edges} (for inference, Step~8).
+\end{itemize}
+
+\begin{lstlisting}
+ids = {a: i for i, a in enumerate(sorted(df.loc[fit_idx, c].astype(str).unique()))}   # actors seen in fit
+edges[c] = (torch.tensor([sf, df_]), torch.tensor([sa, da]))                         # (fit edges, all edges)
+deg = {c: torch.bincount(edges[c][0][1], minlength=len(actors[c])).float() ...}     # fit degree
+\end{lstlisting}
+
+\begin{codeloc}
+\textbf{Code:} In~[6]: \code{STRICT_ROLES}, \code{order} (node order: fit, then validation, then test), \code{actors}, \code{edges}, \code{deg},
+\code{edge_dict}. It prints, for example, \code{ca actors= 493 fit edges= 6400 all edges=10000}.
+\end{codeloc}
+
+\begin{sayit}[What to say]
+From the training applications we build a graph. Each application is a node, and so is each person who handled it: the borrower, broker, field agent, auditor, legal agent, underwriter, approver, disbursement officer and collections agent. An edge says this person handled this application. Because each role is a different type of edge, the model can learn that sharing an auditor means something different from sharing an approver.
+\end{sayit}
+
+\subsection*{Step 4. Train the HGNN}
+
+\textbf{In brief.} Teach the graph model to tell fraud from clean, using only fit labels.
+
+\textbf{The model (In~[7], class \code{HGNN}).}
+\begin{itemize}
+\item Applications start from their 15 encoded numbers, mapped to 32 by a linear layer.
+\item People start from a \emph{learned} 16-number ID embedding plus $\log(1+\text{degree})$, mapped to 32.
+\item Two message-passing layers. In each, every one of the 18 edge types has its own \code{SAGEConv} (``average your neighbours, then a linear layer''), and
+the messages arriving at a node are summed (\code{HeteroConv(..., aggr="sum")}). After two layers, an application has seen its people and their other
+applications.
+\item A final linear layer gives one fraud logit per application.
+\end{itemize}
+
+\textbf{The training (In~[7], function \code{train_hgnn}).}
+\begin{itemize}
+\item \textbf{Loss:} binary cross-entropy where each fraud counts about 82 times a clean application (\code{pos_weight}), because there are 6,323
+clean and 77 fraud fit applications.
+\item \textbf{Optimiser:} Adam, learning rate 0.005, weight decay $10^{-4}$; one full-batch step per epoch, up to 400 epochs.
+\item \textbf{Best epoch:} after every epoch the model scores the validation set; the weights with the best validation PR-AUC are kept, and training stops after 60 epochs without improvement.
+\end{itemize}
+
+\begin{lstlisting}
+logit, _ = model(x_app[:nF], ed_tr)                                   # forward pass on the fit graph
+loss = F.binary_cross_entropy_with_logits(logit, yf, pos_weight=pos_weight)
+loss.backward(); opt.step()
+ap = average_precision_score(yv, p[nF:nF + nV])                       # validation PR-AUC
+\end{lstlisting}
+
+\textbf{Why the people's embeddings matter.} Fraud labels are never inputs. They only enter through the loss. When CA\_3's 21 fit applications are all
+fraud, every one of them pushes CA\_3's embedding towards ``raise the score''. So after training, CA\_3's embedding effectively stores ``this auditor is risky''.
+
+\begin{codeloc}
+\textbf{Code:} In~[7] \code{class HGNN} and \code{train_hgnn}; executed for 5 seeds in In~[10] (\code{for s in BASE_SEEDS: train_hgnn(x_base, s)}).
+\end{codeloc}
+
+\begin{sayit}[What to say]
+Then we train the heterogeneous graph neural network on the training labels. In two rounds of message passing, each person collects information from their applications, and each application collects information from its people. So every application ends up seeing the other applications that share someone with it. Because fraud is so rare, each fraud counts about eighty times more in the loss, and we keep the version of the model that ranks fraud best on the validation set.
+\end{sayit}
+
+\subsection*{Step 5. Discover rings}
+
+\textbf{In brief.} Group the fit applications by their learned embeddings; the groups that are mostly fraud are the collusion rings.
+
+\textbf{In more detail.} After training:
+\begin{enumerate}
+\item Take each fit application's 32-number embedding and scale it to length 1.
+\item Run k-means with $k = 8$ (10 restarts).
+\item A cluster with at least 10 applications and a fit fraud rate of at least 50\% is a \textbf{ring}.
+\item A person (not a borrower) is a \textbf{ring member} if they handled at least 3 fit applications and at least half of them are in that ring.
+\end{enumerate}
+
+Result with seed 42: Ring~A (49 fit applications, all fraud) and Ring~B (28, all fraud). Members: APPR\_1--2, CA\_1--2, COLL\_1--2, LVA\_1--3,
+OPS\_1--2 in Ring~A, and CA\_3 and COLL\_3 in Ring~B, which is 13 people, all from the generator's fraud-only pools.
+
+\begin{codeloc}
+\textbf{Code:} In~[9] \code{rings_from_embeddings} (normalise, \code{KMeans(n_clusters=8)}, ring rule, member rule); executed in In~[11].
+\end{codeloc}
+
+\begin{sayit}[What to say]
+Once the model is trained, every training application has an embedding, a vector that the model has learned. We group these vectors with k-means. The groups that are almost entirely fraud are what we call collusion rings, and the people whose applications sit mostly inside a ring are its members. In our run, this gives a ring of thirteen people: auditors, legal agents, approvers, disbursement officers and collections agents.
+\end{sayit}
+
+\subsection*{Step 6. Training artefacts}
+
+\textbf{In brief.} Everything the bottom lane needs, saved from the top lane.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Artefact & Where it lives in the code \\
+\midrule
+HGNN weights & \code{model_main} (best-epoch weights reloaded at the end of \code{train_hgnn}) \\
+Actor embeddings & Inside the model: \code{model.emb[role]} \\
+Ring centres & \code{km.cluster_centers_} (the fitted \code{KMeans} object) \\
+Ring members & \code{ring_members} (In~[11] prints them) \\
+Alert threshold & \code{pick_threshold} (In~[8]): the validation score that maximises F1; seed 42 gives 0.274 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The threshold is the one artefact that uses \emph{validation} rather than fit data. The code tries every validation score as a cut-off and keeps
+the one with the best F1, and on a tie, the one with fewer alerts.
+
+\begin{sayit}[What to say]
+From training we keep four things: the trained model, which includes what it learned about each person; the ring centres and their members; and an alert threshold. The threshold is chosen on the validation set as the cut-off that best balances catching fraud against raising false alarms. These are everything the system needs to handle a new application.
+\end{sayit}
+
+%=====================================================================
+\section{Bottom lane: inference}
+
+\subsection*{Step 7. New application}
+
+\textbf{In brief.} An application the model has never trained on: its six attributes and the IDs of the people who handled it. Its label is never used.
+
+\textbf{In the code.} There is no separate ``new application'' input. The validation and test applications are already part of the node list
+(\code{order} puts them after the fit applications), and \code{x_base} holds their 15 encoded numbers. ``New'' means: never in the training graph and never in the loss.
+In Experiment~B, the same applications also carry their weakened upstream signals.
+
+\begin{codeloc}
+\textbf{Code:} \code{val_idx}, \code{test_idx} (In~[3]); \code{order} (In~[6]); \code{x_base} (In~[10]).
+\end{codeloc}
+
+\begin{sayit}[What to say]
+Now the bottom lane, which is what happens in use. A new application arrives with its basic business details and the identities of the people who handled it. The model never sees its fraud label. In our experiments, the new applications are the validation and test applications, which were never part of training.
+\end{sayit}
+
+\subsection*{Step 8. Attach to the graph}
+
+\textbf{In brief.} Connect the new application to the people it shares with past applications. It \emph{receives} information from them, but
+\emph{sends} none.
+
+\textbf{In more detail.} The inference edge set keeps ``application $\to$ person'' edges for fit applications only, but includes ``person $\to$ application''
+edges for every application. So a new application can read what is known about its auditor, but it cannot change the auditor's representation or
+affect another new application. A person not seen in fit data (almost always the borrower) has no node and contributes nothing.
+
+\begin{lstlisting}
+d[("app", s, s)] = e_fit                                                   # app -> person: fit only
+d[(s, "rev_" + s, "app")] = (e_fit if mode == "train" else e_all).flip(0)  # person -> app: everyone at inference
+\end{lstlisting}
+
+\begin{codeloc}
+\textbf{Code:} In~[6] \code{edge_dict("infer")}, which \code{train_hgnn} stores as \code{ed_in}.
+\end{codeloc}
+
+\begin{sayit}[What to say]
+We attach the new application to the graph through the people it shares with past applications. If it was audited by an auditor we already know, it gets connected to that auditor. The important rule is that the new application only receives information; it never sends any. So it cannot change what the model knows about that auditor, and one new application cannot affect another. A person we have never seen before simply has no node.
+\end{sayit}
+
+\subsection*{Step 9. HGNN forward pass}
+
+\textbf{In brief.} Run the trained model once. Out come a 32-number embedding and a fraud logit for the new application.
+
+\textbf{In more detail.} The model applies the same two layers as in training, with dropout switched off. The new application's first layer collects its
+people's vectors; its second layer collects their updated vectors, which already summarise their other fit applications. No weights change.
+
+\begin{codeloc}
+\textbf{Code:} the last lines of \code{train_hgnn} (In~[7]):
+\code{model.load_state_dict(best_state); model.eval(); logit, h = model(x_app, ed_in)}. This scores all 10,000 applications in one pass; \code{h["app"]} holds the embeddings.
+\end{codeloc}
+
+\begin{sayit}[What to say]
+We pass the application once through the trained model. No weights change. In the first layer it collects what its people look like; in the second layer it also collects what those people learned from their other applications. The result is one vector, its embedding, and from that a single fraud score.
+\end{sayit}
+
+\subsection*{Step 10. Ring linkage}
+
+\textbf{In brief.} Find the nearest ring centre to the new application's embedding.
+
+\textbf{In more detail.} The embedding is scaled to length 1 and given to the fitted k-means, which returns the nearest of the 8 centres. If that cluster is a
+ring, the application is linked to it. Base-run result on the test set: 15/15 Collusive Ring and 6/7 Synthetic Shell frauds linked, 0/2 Bust Out, and 3 of 1,976
+clean applications.
+
+\begin{codeloc}
+\textbf{Code:} In~[9] \code{test_cluster = km.predict(E[nF + nV:])} inside \code{rings_from_embeddings}, and \code{linkage_summary(rings, test_cluster)}.
+\end{codeloc}
+
+\begin{sayit}[What to say]
+The same embedding answers the second question: which ring is this application linked to? We compare it with the ring centres found during training and take the nearest one. If that is a ring, the application is linked to it. On the test set, fifteen of fifteen collusion-ring frauds and six of seven shell-company frauds were linked to a ring, against only three of nearly two thousand clean applications.
+\end{sayit}
+
+\subsection*{Step 11. Fraud score}
+
+\textbf{In brief.} Turn the logit into a probability and compare it with the threshold. At or above the threshold means an alert.
+
+\begin{codeloc}
+\textbf{Code:} \code{torch.sigmoid(logit)} in \code{train_hgnn} (In~[7]); \code{evaluate} in In~[8]: \code{pr = p_test >= t}, then counts of caught frauds and false alarms.
+Seed 42: 22 of 24 frauds caught, 6 false alarms.
+\end{codeloc}
+
+\begin{sayit}[What to say]
+The fraud score is turned into a probability between zero and one. If it is at or above the threshold chosen on validation, the application is flagged for review. In our main run this caught 22 of the 24 test frauds.
+\end{sayit}
+
+\subsection*{Step 12. Analyst risk card}
+
+\textbf{In brief.} What the analyst sees: the fraud probability, the alert flag, the linked ring, and each linked person with their record.
+
+\textbf{In the code.} The notebook's worked example builds this for one application (In~[13]). It prints the attributes, each actor with its number of fit
+applications (or ``new actor: no node''), the 171 distinct fit applications reached through those actors, the probability and alert, the nearest ring,
+and, only at the end, the actual label for checking.
+
+\begin{warnbox}[One gap to know]
+The worked example prints each actor's number of fit applications, but not its number of frauds. The ``frauds / applications'' history on the slide~11 risk card
+(for example, CA\_3 21/21) is not computed in the final notebook. It came from the earlier \code{actor_analysis.py}. It is a one-line count to add if someone asks.
+\end{warnbox}
+
+\begin{sayit}[What to say]
+Both answers go onto a risk card for the analyst: the fraud probability, whether it raised an alert, the ring it is linked to, and the people behind it with their history. The point is to tell the analyst not only that an application is risky, but why, and where to start investigating. The decision stays with the analyst; the system does not approve or reject loans by itself.
+\end{sayit}
+
+%=====================================================================
+\section{One application through the whole flow}
+
+Test application \textbf{APP\_100025}, seed 42 (notebook In~[13]):
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Step & What happens \\
+\midrule
+1 Source & Row APP\_100025 created by \code{gen_full.py} as a Collusive Ring fraud. \\
+2 Split & It lands in the test set, so it is never used in training. Its 6 attributes (Proprietorship, Tier~1, Construction, Rented, age 38, Udyam) become 15 numbers. \\
+3--6 Training & Happens without it. The graph, the model, the rings and the threshold (0.274) are all ready before it is scored. \\
+7 New application & Enters with its attributes and 9 actor IDs. \\
+8 Attach & 8 actors are known (DSA\_101, FVA\_14, CA\_3, LVA\_3, UW\_12, APPR\_2, OPS\_2, COLL\_2), reaching 171 distinct fit applications. The borrower ENT\_1372718 is new: no node. \\
+9 Forward pass & Two layers produce its 32-number embedding. \\
+10 Ring & Nearest centre is Ring A. \\
+11 Score & Probability 1.0000 $\ge$ 0.274, so an alert is raised. \\
+12 Risk card & Score, alert, Ring A, and its 8 known actors. The label, checked afterwards, is Collusive Ring. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%=====================================================================
+\section{Where the slide simplifies the code}
+
+The slide is accurate overall. These are the small differences to be ready for:
+\begin{itemize}
+\item \textbf{``Fit data only'' for the top lane:} the learning uses only fit labels, but validation labels are used to pick the best epoch (Step~4) and the threshold
+(Step~6). The test set is never used.
+\item \textbf{``Drop label-derived columns'' (Step~2):} true for the base run. Experiment B (slide~8) deliberately adds the 52 label-dependent signals back in weakened form.
+\item \textbf{``Each new application'':} the code scores all validation and test applications together in one pass, rather than one at a time. Because new
+applications only receive messages, the result is the same as scoring them one by one.
+\item \textbf{``No retraining'':} correct. Nothing is updated after the best weights are reloaded.
+\item \textbf{The risk card's fraud history} is not computed in the final notebook (see Step~12).
+\item \textbf{The model can only judge known people.} Step~8 works because every test application's staff already appear in the fit data. A brand-new auditor would add nothing.
+\end{itemize}
+
+%=====================================================================
+\section{The whole slide as one script (about two minutes)}
+
+\begin{sayit}[Suggested script]
+``This slide shows the whole pipeline in two lanes.
+
+The top lane is training, and it uses only our training applications. We start with the synthetic data: ten thousand applications and 120 frauds. We
+remove anything that would not exist at decision time, and split the data into training, validation and test. From the training applications we build a
+heterogeneous graph: applications, and the nine kinds of people who handle them, such as brokers, auditors and approvers. We train the graph neural network
+on the training labels, keeping the version that ranks fraud best on validation. Then we cluster the training applications' embeddings; the clusters that
+are almost all fraud are our collusion rings, and the people mostly inside them are the ring members. What we keep from training is the model, the ring
+centres and members, and an alert threshold chosen on validation.
+
+The bottom lane is what happens for a new application. We attach it to the people it shares with past applications. It reads from them but cannot change
+them. One forward pass through the trained model gives two outputs from the same embedding: a fraud probability, which we compare with the threshold, and
+the nearest ring. Both go onto a risk card for the analyst. Nothing is retrained.''
+\end{sayit}
+
+%=====================================================================
+\section{Appendix: the 15 input numbers and the input linear map}
+
+Every application enters the model as 15 numbers built from its six basic details. This is done by \code{encode_base} in notebook In~[5].
+
+\subsection*{Numbers 1--13: the four category columns, one-hot encoded}
+
+One-hot means one column per possible value: the column for the application's value is 1 and the others are 0. \code{pd.get_dummies} orders
+the values alphabetically, with capital letters before lowercase.
+
+\begin{center}
+\small
+\begin{tabular}{rll}
+\toprule
+\# & Column & Comes from \\
+\midrule
+1 & constitution = PVT\_Ltd & Company type (3 values) \\
+2 & constitution = Partnership\_LLP & \\
+3 & constitution = Proprietorship & \\
+4 & city tier = Tier\_1 & City tier (3 values) \\
+5 & city tier = Tier\_2 & \\
+6 & city tier = Tier\_3\_4 & \\
+7 & sector = Construction & Industry sector (4 values) \\
+8 & sector = Manufacturing & \\
+9 & sector = Services & \\
+10 & sector = Trading & \\
+11 & office = Owned & Registered office type (3 values) \\
+12 & office = Rented & \\
+13 & office = Virtual\_Coworking & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+That gives $3 + 3 + 4 + 3 = 13$ numbers. Exactly one of numbers 1--3 is 1, one of 4--6, one of 7--10 and one of 11--13.
+
+\subsection*{Number 14: owner (UBO) age, standardised}
+
+\[
+\text{number 14} = \frac{\text{age} - 43.952}{13.209}
+\]
+43.952 and 13.209 are the mean and standard deviation of owner age over the 6,400 fit applications only, so validation and test data never influence
+the scaling. The result is about 0 for an average age, negative for younger owners and positive for older ones.
+
+\subsection*{Number 15: Udyam registration flag}
+
+1 if registered, 0 if not. It is already a number, so it is left as is.
+
+\subsection*{Worked example: APP\_100025}
+
+Proprietorship, Tier~1, Construction, Rented office, owner age 38, Udyam registered:
+
+\begin{center}
+\small
+\begin{tabular}{ccccccc}
+$[\,0,\ 0,\ 1,$ & $1,\ 0,\ 0,$ & $1,\ 0,\ 0,\ 0,$ & $0,\ 1,\ 0,$ & $-0.4506,$ & $1\,]$ \\
+company & city & sector & office & age & Udyam \\
+\end{tabular}
+\end{center}
+
+Here $-0.4506 = (38 - 43.952)/13.209$.
+
+\subsection*{The linear map}
+
+\begin{lstlisting}
+self.app_in = nn.Linear(15, 32)
+xd = {"app": F.relu(self.app_in(xa))}
+\end{lstlisting}
+
+For each application vector $\mathbf{x}$ (15 numbers):
+\[
+\mathbf{h}^{(0)} = \mathrm{ReLU}(\mathbf{W}\mathbf{x} + \mathbf{b}), \qquad \mathbf{W} \in \mathbb{R}^{32 \times 15},\quad \mathbf{b} \in \mathbb{R}^{32}.
+\]
+
+\begin{itemize}
+\item $\mathbf{W}$ has $32 \times 15 = 480$ learnable weights and $\mathbf{b}$ has 32 learnable biases: 512 parameters in total.
+\item Each of the 32 outputs is a weighted sum of the 15 inputs plus a bias. ReLU then sets negative values to 0.
+\item Because the input is one-hot, multiplying by $\mathbf{W}$ amounts to adding up 4 columns of $\mathbf{W}$, one for each category the application belongs to,
+then adding age times the age column and Udyam times the Udyam column, plus $\mathbf{b}$.
+\item PyTorch initialises $\mathbf{W}$ and $\mathbf{b}$ with small random numbers (Kaiming-uniform), and training adjusts them like any other weights.
+\end{itemize}
+
+\textbf{Why this layer exists.} It puts applications into the same 32-number format as the people nodes, which pass through their own
+\code{Linear(17, 32)} layers. Only then can the message-passing layers combine them.
+
+\textbf{Why it learns little in the base run.} The generator draws all six of these details without looking at the fraud label, so these 15 numbers carry no fraud
+signal. Almost all of the model's skill comes from the graph and the people embeddings.
+
+\end{document}

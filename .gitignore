@@ -1,0 +1,11 @@
+.DS_Store
+~$*
+.idea/
+.ipynb_checkpoints/
+__pycache__/
+*.pkl
+*.aux
+*.log
+*.out
+*.toc
+business_loan_fraud_abt.csv

@@ -1,0 +1,1278 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,longtable,tabularx,array}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usepackage[colorlinks=true,linkcolor=NavyBlue,urlcolor=NavyBlue]{hyperref}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\sloppy
+\setlength{\emergencystretch}{3em}
+\setlist{itemsep=0.2em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.15}
+
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize,breaklines=true,
+  columns=fullflexible,keepspaces=true,frame=single,rulecolor=\color{black!25},
+  backgroundcolor=\color{black!3},commentstyle=\color{ForestGreen},
+  keywordstyle=\color{NavyBlue}\bfseries,stringstyle=\color{BrickRed},
+  showstringspaces=false,xleftmargin=2pt,xrightmargin=2pt}
+
+\newtcolorbox{keybox}[1][]{colback=NavyBlue!5,colframe=NavyBlue!70,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+\newtcolorbox{warnbox}[1][]{colback=BrickRed!5,colframe=BrickRed!70,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+\newtcolorbox{sayit}[1][]{colback=ForestGreen!5,colframe=ForestGreen!70,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small HGNN Study Guide}
+\rhead{\small KYB Collusion Study}
+\cfoot{\thepage}
+
+\title{\textbf{Study Guide: Detecting Loan Fraud and Its Collusion Network\\with a Heterogeneous Graph Neural Network}\\[0.4em]
+\normalsize CS 725 Foundations of Machine Learning, IIT Bombay}
+\author{Ansh Panchal \and Shreepad Murthy \and Vipul Yadav \and Shubh Karman Singh}
+\date{Built from the final code (\code{KYB_HGNN_Collusion_Model.ipynb} and \code{gen_full.py}),\\the v3 deck and the project report}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{keybox}[Read this first]
+This guide explains the whole project from the ground up. It assumes you know what a neural network is
+(layers, weights, ReLU, a loss, gradient descent) and what k-means does. Everything else is explained
+as it comes up: graphs, graph neural networks, the statistics used to judge a fraud model, and the
+``signal quality'' experiment.
+
+The final code is the notebook \code{KYB_HGNN_Collusion_Model.ipynb} together with the data generator
+\code{gen_full.py}. Every number in this guide comes from the outputs saved in that notebook, unless
+the text says otherwise. Notebook sections are written as ``NB~\S6'' and slide numbers as ``slide~7''.
+
+\textbf{How the guide is organised.} Part~I gives the big picture. Part~II explains the data.
+Part~III teaches the statistics you need. Part~IV explains graphs and the model, first with a toy example and then
+in full. Part~V covers rings. Part~VI walks through the experiments and results. Part~VII says what the
+results do and do not prove. The final part maps every slide to the code, and ends with a glossary and a sheet of numbers.
+\end{keybox}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\part{The big picture}
+%=====================================================================
+
+\section{What the project does, in plain words}
+
+A bank receives business-loan applications. Most are honest, and a few are fraud. Some of the fraud is
+\emph{collusive}: a group of people inside and around the lending process work together and push
+several fraudulent loans through. That group can include a loan broker, a field inspector, an auditor,
+a legal checker and bank staff.
+
+The project builds one model that does two things for every new application:
+
+\begin{enumerate}
+\item \textbf{Classification.} It gives a fraud probability between 0 and 1. If the probability is above a
+cut-off, the application is flagged for a human analyst to review.
+\item \textbf{Attribution.} It says which known collusion group, or ``ring'', the application most resembles,
+and it lists the people (``actors'') behind the alert, with their past record.
+\end{enumerate}
+
+The model is a \textbf{heterogeneous graph neural network (HGNN)}. ``Graph'' means it looks at the
+connections between applications and people, not just at one application's details. ``Heterogeneous'' means the
+graph has different kinds of nodes (applications, auditors, approvers and so on) and the model treats each kind
+of connection separately.
+
+All the data is synthetic (computer-generated), because real fraud data is confidential. The output is meant
+to help an analyst decide what to investigate. It is not an automatic loan decision.
+
+\section{Why collusion fraud is hard to catch}
+
+A bank's normal checks look at one application at a time: is the company real, are the documents genuine, is the
+credit history acceptable? In a collusion ring, the people doing the checking are part of the fraud. The auditor
+signs off the accounts, the legal agent clears the documents, and the approver approves the loan. So each application,
+looked at on its own, can pass every check.
+
+What gives the ring away is a \emph{pattern across applications}: the same auditor, approver and disbursement officer
+keep appearing together on loans that later turn out to be fraud. A model that only reads one application's row
+of data cannot see this pattern. A model that reads the connections can.
+
+\begin{center}
+\begin{tikzpicture}[app/.style={draw,rounded corners,fill=NavyBlue!10,minimum width=2.2cm,minimum height=0.7cm,font=\small},
+act/.style={draw,circle,fill=Goldenrod!25,minimum size=1.2cm,font=\scriptsize,align=center}]
+\node[app] (a1) at (0,0) {Application 1};
+\node[app] (a2) at (4,0) {Application 2};
+\node[app] (a3) at (8,0) {Application 3};
+\node[act] (b) at (2,1.6) {Same\\broker};
+\node[act] (c) at (6,1.6) {Same\\auditor};
+\node[act] (p) at (4,-1.6) {Same\\approver};
+\draw (a1)--(b)--(a2) (a2)--(c)--(a3) (a1)--(p)--(a3);
+\end{tikzpicture}
+
+\small Three applications that each look normal, but share people. The repeated sharing is the signal.
+\end{center}
+
+%=====================================================================
+\part{The data}
+%=====================================================================
+
+\section{How the data is generated (\texttt{gen\_full.py})}
+\label{sec:gen}
+
+\subsection{The basics}
+
+The generator creates an analytical base table (ABT): a table with one row per loan application and one column
+per piece of information. It starts with \code{np.random.seed(42)}, which fixes the random number generator, so it
+produces exactly the same table every time. The notebook loads it in NB~\S2:
+
+\begin{lstlisting}
+exec(open(GENERATOR).read().replace("df.to_pickle('full.pkl')", ""), ns)
+# source: gen_full.py | shape: (10000, 96) | frauds: 120 (1.2%)
+# {'Clean': 9880, 'Collusive_Ring': 50, 'Synthetic_Shell': 40, 'Bust_Out': 30}
+\end{lstlisting}
+
+So there are 10,000 applications with 96 columns. 120 are fraud, which is 1.2\%. Fraud is rare, and that rarity
+shapes every choice in the project.
+
+\subsection{The three kinds of fraud (archetypes)}
+
+\begin{itemize}
+\item \textbf{Collusive Ring (50 cases).} Insiders and intermediaries work together. In the generator, these cases
+get their broker, field agent, auditor, legal agent, underwriter, approver, disbursement officer, guarantor and
+collections agent from small, fixed groups of ``ring'' people.
+\item \textbf{Synthetic Shell (40 cases).} A fake company built to borrow money. These get their auditor and guarantor
+from the ring groups, but not the bank staff.
+\item \textbf{Bust Out (30 cases).} A real-looking young business that borrows and then disappears with the money. In the
+generator, these share \emph{only} a mule bank account with other frauds.
+\end{itemize}
+
+\subsection{The column groups}
+
+The generator builds the columns in blocks. It is useful to know what each block is, because the project
+treats them very differently.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{p{3.6cm}X}
+\toprule
+Block in \code{gen_full.py} & Examples \\
+\midrule
+1. Label and fraud type & \code{is_confirmed_fraud}, \code{fraud_archetype} \\
+2. Identity and demographics & constitution type, city tier, sector, office type, owner (UBO) age, Udyam flag, CIBIL score, business vintage \\
+3. Actors (who handled the loan) & IDs of the borrower, DSA (broker), field agent, CA auditor, legal agent (LVA), underwriter, approver, disbursement ops, guarantor, mule account, collections agent \\
+4. KYB, legal and document checks & GST-vs-bank mismatch, document tampering score, font inconsistency, address match, legal clearance time \\
+5. Operational telemetry & approval turnaround time, underwriter override flag, off-peak approval, policy waivers \\
+6. Bureau and financial ratios & active credit lines, unsecured exposure, DSCR, current ratio, cheque bounces, guarantor CIBIL \\
+7. Shared-entity counts & shared IP, device and address counts, circular transaction score \\
+8. Fraud-model outputs & \code{gnn_embedding_dim_1/2}, \code{collusion_ring_density_index}, \code{dsa_high_risk_cluster_pagerank} \\
+9. After the loan is paid out & how much of the loan was used within 24 hours, mule account age, first EMI default \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{How the generator makes fraud visible in a column}
+
+For many columns, the generator draws clean applications from one distribution and fraud applications from a very
+different one. For example, the document tampering score:
+
+\begin{lstlisting}
+doc_tamper = np.random.beta(a=1, b=20, size=N_SAMPLES)                 # clean: average about 0.05
+doc_tamper[is_synthetic | is_collusive] = np.random.beta(a=8, b=2, ...)  # fraud: average about 0.80
+\end{lstlisting}
+
+So a clean application usually scores near 0.05 and a ring or shell fraud near 0.8. A model can separate them almost
+perfectly with this one column. These columns are called \textbf{label-dependent}, because the generator looked at the
+fraud label when it created them. There are 52 such columns among the ones a model is allowed to use. This matters a lot in
+the signal quality experiment (Section~\ref{sec:sweep}).
+
+\subsection{How the generator plants the collusion}
+\label{sec:planted}
+
+This is the single most important fact about the dataset, because it explains most of the results. For each role, a fraud
+case picks its actor from a small, fixed pool, while a clean case picks from a large pool:
+
+\begin{lstlisting}
+data['ca_auditor_id'] = [f"CA_{np.random.randint(1, 4) if is_c or is_s else np.random.randint(10, 500)}" ...]
+\end{lstlisting}
+
+This line means: a Collusive Ring or Synthetic Shell case gets auditor CA\_1, CA\_2 or CA\_3. A clean case gets one of
+CA\_10 to CA\_499. So CA\_1--3 audit \emph{only} fraud.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lllX}
+\toprule
+Role & Fraud pool & Given to & Also used by clean applications? \\
+\midrule
+DSA (broker) & DSA\_101--105 & Collusive Ring & Yes, so it mixes fraud and clean \\
+Field agent & FVA\_11--14 & Collusive Ring & Yes \\
+Underwriter & UW\_11--13 & Collusive Ring & Yes \\
+CA auditor & CA\_1--3 & Collusive Ring, Synthetic Shell & \textbf{No: fraud only} \\
+Legal agent & LVA\_1--3 & Collusive Ring & \textbf{No} \\
+Approver & APPR\_1--2 & Collusive Ring & \textbf{No} \\
+Disbursement ops & OPS\_1--2 & Collusive Ring & \textbf{No} \\
+Collections & COLL\_1--3 & Collusive Ring & \textbf{No} \\
+Guarantor & GUAR\_1--4 & Collusive Ring, Synthetic Shell & \textbf{No} \\
+Mule account & MULE\_1--5 & All fraud & \textbf{No} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+In plain words: if you know that an application was audited by CA\_2, you know it is fraud. That is far easier than
+anything a real bank would face, and Part~VII comes back to it.
+
+\section{What the model is allowed to use (NB \S4)}
+\label{sec:features}
+
+\subsection{Leakage}
+
+\textbf{Leakage} means giving a model information it would not really have at the moment of the decision, or information that
+contains the answer. A leaky model looks brilliant in testing and fails in real use. The project removes these groups:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Group & What happens to it, and why \\
+\midrule
+Application ID and the 11 actor IDs & Never used as ordinary input columns. Nine of the actor roles are used to build the graph. \\
+Post-disbursement columns (10) & Always removed. They describe what happened \emph{after} the loan was paid out, so they do not exist when the bank decides. \\
+Fraud-model outputs (4) & Always removed. They look like the output of an earlier fraud model, so feeding them back in would be circular. \\
+Sanctioned amount & Removed. It is decided at the moment of sanction, so it is part of the decision, not an input to it. \\
+52 upstream pre-sanction signals & Used only in Experiment~B, at different simulated quality levels. \\
+6 basic application attributes & Used in every run. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The notebook confirms the counts: 6 base features, 67 pre-sanction features in total, and 52 label-dependent upstream signals.
+
+\subsection{The two feature settings}
+
+\textbf{Base run (Experiment A).} Only six attributes: constitution type, city tier, industry sector, office type, owner age
+and Udyam registration. The generator draws all six \emph{without} looking at the label, so they contain no fraud signal at all.
+After encoding they become 15 numbers (see below). Because the inputs are useless on their own, anything the model achieves
+in the base run must come from the graph.
+
+\textbf{All features (Experiment B).} All 67 pre-sanction columns: the 6 base attributes, the 52 label-dependent upstream signals, and 9 more
+columns that are generated without the label. After encoding, they become 84 numbers.
+
+\subsection{Encoding: turning columns into numbers}
+
+A neural network needs numbers. Two simple steps are used (NB~\S5, \code{encode} and \code{encode_base}):
+\begin{itemize}
+\item \textbf{One-hot encoding} for categories. ``City tier'' with three values becomes three columns that are 1 or 0. For example,
+Tier~1 becomes (1, 0, 0).
+\item \textbf{Standardising} numbers: subtract the mean and divide by the standard deviation, so every numeric column has mean 0
+and spread 1. The mean and standard deviation are computed from the \emph{fit} data only (defined next), so that the validation and test
+data do not leak into the preprocessing.
+\end{itemize}
+
+\section{Splitting the data: fit, validation and test (NB \S3)}
+\label{sec:split}
+
+\begin{lstlisting}
+dev_idx, test_idx = train_test_split(df.index, test_size=0.20, random_state=42, stratify=y)
+fit_idx, val_idx = train_test_split(dev_idx, test_size=0.20, random_state=42, stratify=y.loc[dev_idx])
+\end{lstlisting}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lrrX}
+\toprule
+Split & Applications & Frauds & Used for \\
+\midrule
+\textbf{Fit} & 6,400 & 77 & Training: the model learns from these labels, and the graph and the rings are built from them. \\
+\textbf{Validation} & 1,600 & 19 & Choosing settings: the best training epoch and the alert cut-off. \\
+\textbf{Test} & 2,000 & 24 & The final exam: used once, at the end, to report results. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{What ``fit'' means.} ``Fit'' is simply the training set: the part the model is \emph{fitted} on. The code calls it
+fit rather than train because the data is first split 80/20 into development and test, and then the development part is split
+again into fit and validation. So when you read ``CA\_3 has 21 frauds out of 21 fit applications'', it means: among the
+6,400 training applications, CA\_3 audited 21, and all 21 were fraud.
+
+\textbf{Stratified} means the split keeps the same fraud rate (1.2\%) in every part. Without it, a random split could leave
+validation with, say, 10 frauds and test with 35, because frauds are so few.
+
+\textbf{Why three parts and not two?} Choosing settings using the test set would be like peeking at the exam. The
+validation set is a practice exam used for choices. The test set is touched only once. The 24 test frauds are 15
+Collusive Ring, 7 Synthetic Shell and 2 Bust Out.
+
+%=====================================================================
+\part{The statistics you need}
+%=====================================================================
+
+\section{Judging a fraud detector}
+\label{sec:stats}
+
+\subsection{Why accuracy is useless here}
+
+If a model calls every application ``clean'', it is right 98.8\% of the time and catches no fraud at all. Accuracy hides
+that. We need measures that focus on the rare class.
+
+\subsection{Scores, thresholds and the confusion matrix}
+
+The model outputs a score $p$ between 0 and 1 for each application. To turn scores into decisions, we pick a
+\textbf{threshold} $t$: if $p \ge t$, we raise an alert. Then every application falls into one of four boxes:
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+& Actually fraud & Actually clean \\
+\midrule
+Alert raised & True positive (TP) & False positive (FP), a false alarm \\
+No alert & False negative (FN), a missed fraud & True negative (TN) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+\item \textbf{Precision} $= TP/(TP+FP)$: of the alerts raised, what share were real fraud? High precision means few wasted investigations.
+\item \textbf{Recall} $= TP/(TP+FN)$: of all the frauds, what share did we catch?
+\item \textbf{F1} $= 2\cdot\text{precision}\cdot\text{recall}/(\text{precision}+\text{recall}) = 2TP/(2TP+FP+FN)$: a single number that balances the two.
+It is high only when both are high.
+\end{itemize}
+
+\textbf{Example.} For seed 42 in the base run, there are 28 alerts: 22 real frauds and 6 false alarms, with 2 frauds missed. Precision $= 22/28 = 0.79$,
+recall $= 22/24 = 0.92$, and F1 $= 44/(44+6+2) = 0.85$.
+
+\subsection{Choosing the threshold (NB \S7, \texttt{pick\_threshold})}
+
+The code tries every distinct validation score as a possible threshold, computes F1 on the validation set for each,
+and keeps the best one. If two thresholds give the same F1, it keeps the one that raises fewer alerts. The chosen threshold is then
+applied to the test set once.
+
+\subsection{PR-AUC: judging the ranking without picking a threshold}
+
+A threshold is a single choice. To judge the model's ranking as a whole, sort all test applications from highest to lowest score and
+walk down the list. At each step, compute precision and recall for ``alert on everything above this point''.
+Plotting precision against recall gives the \textbf{precision--recall curve}. \textbf{PR-AUC} (also called \textbf{average precision}) summarises
+it:
+\[
+\text{AP} = \sum_n (R_n - R_{n-1})\, P_n ,
+\]
+which is the average of the precision values at the points where recall goes up, that is, at each real fraud in the sorted list.
+
+\textbf{A small example.} Suppose there are 2 frauds among 5 applications, and the model ranks them in this order: fraud, clean, fraud, clean, clean.
+\begin{itemize}
+\item At the first fraud (position 1), precision is $1/1 = 1.0$.
+\item At the second fraud (position 3), precision is $2/3 \approx 0.67$.
+\item AP $= (1.0 + 0.67)/2 \approx 0.83$. A perfect ranking (both frauds first) gives 1.0.
+\end{itemize}
+
+\textbf{The chance level.} If the scores are random, AP is about equal to the fraud rate. On this test set that is $24/2000 = 0.012$.
+So 0.017 means ``almost random'', and 0.85 means ``most frauds are near the top of the list''.
+
+\subsection{ROC-AUC}
+
+ROC-AUC is the probability that a randomly chosen fraud gets a higher score than a randomly chosen clean application. Random
+scoring gives 0.5 and perfect scoring gives 1.0. With very rare fraud, ROC-AUC can look high even when the alert list is
+full of false alarms, which is why PR-AUC is the main measure in this project.
+
+\subsection{Random seeds and why results vary}
+
+Neural network training uses randomness: the starting weights, dropout and so on. A \textbf{seed} fixes that randomness so that a run can be
+repeated exactly. Running several seeds shows how much the result depends on luck. Here it depends a lot, because there are only
+19 validation frauds and 24 test frauds. One fraud more or less changes recall by $1/24 \approx 4$ percentage points.
+
+%=====================================================================
+\part{Graphs and the HGNN}
+%=====================================================================
+
+\section{Graphs from scratch}
+
+\subsection{What a graph is}
+
+A \textbf{graph} is a set of \textbf{nodes} (things) and \textbf{edges} (connections between things). In this project:
+\begin{itemize}
+\item \textbf{Nodes} are loan applications and people (actors).
+\item \textbf{Edges} say ``this application was handled by this person''.
+\end{itemize}
+
+\subsection{Homogeneous versus heterogeneous}
+
+A \textbf{homogeneous} graph has one kind of node and one kind of edge. The report's earlier model (GraphSAGE) used one: every
+node was an application, and two applications were joined if they shared \emph{anyone}. That throws away \emph{who} they shared:
+an auditor link and an approver link look the same.
+
+A \textbf{heterogeneous} graph has several kinds of nodes and edges. Here there are:
+\begin{itemize}
+\item \textbf{10 node types:} application, plus 9 actor roles (borrower, DSA, field agent, CA auditor, legal agent, underwriter, approver,
+disbursement ops, collections). Guarantors and mule accounts are left out on purpose (Section~\ref{sec:strict}).
+\item \textbf{18 edge types (relations):} for each role, ``application $\to$ actor'' and the reverse, ``actor $\to$ application''.
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[
+  app/.style={draw,rounded corners,fill=NavyBlue!15,minimum width=1.9cm,minimum height=0.8cm,font=\small},
+  act/.style={draw,circle,fill=Goldenrod!25,minimum size=1.05cm,font=\scriptsize,inner sep=1pt},
+  >=stealth]
+\node[app] (A) at (0,0) {Application};
+\foreach \name/\ang in {Borrower/90,DSA/50,Field\\agent/10,CA/330,Legal/290,UW/250,Approver/210,Ops/170,Coll./130}{
+  \node[act,align=center] (n\ang) at (\ang:3.0) {\name};
+  \draw[->,thick,NavyBlue] (A) to[bend left=8] (n\ang);
+  \draw[->,thick,BrickRed] (n\ang) to[bend left=8] (A);
+}
+\end{tikzpicture}
+
+\small The graph's schema. Blue: application $\to$ actor (9 relations). Red: actor $\to$ application (9 reverse relations).
+\end{center}
+
+Keeping the type of each edge lets the model learn, for example, that a shared auditor means more than a shared approver.
+
+\subsection{The strict graph}
+\label{sec:strict}
+
+Guarantor and mule-account links are excluded. The generator gives GUAR\_1--4 and MULE\_1--5 only to frauds, and the mule accounts cover
+\emph{every} fraud, so with those links the task becomes trivial. This is called the \textbf{strict} evaluation. Note that the strict
+graph still contains other fraud-only groups (CA, LVA, APPR, OPS, COLL). The deck admits this on slide~12.
+
+\subsection{Building the graph in code (NB \S6)}
+
+Actor nodes are created only for actors who appear in fit applications. Each role gets a dictionary from actor ID to node number. Then
+two edge lists are built per role: fit edges only, and all edges.
+
+\begin{lstlisting}
+ids = {a: i for i, a in enumerate(sorted(df.loc[fit_idx, c].astype(str).unique()))}
+...
+edges[c] = (torch.tensor([sf, df_]), torch.tensor([sa, da]))   # (fit edges, all edges)
+deg = {c: torch.bincount(edges[c][0][1], ...)}                 # fit applications per actor
+\end{lstlisting}
+
+The notebook prints:
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Role & Actor nodes & Fit edges & All edges \\
+\midrule
+Borrower & 6,383 & 6,400 & 6,423 \\
+DSA & 800 & 6,400 & 10,000 \\
+Field agent & 190 & 6,400 & 10,000 \\
+CA auditor & 493 & 6,400 & 10,000 \\
+Legal agent & 143 & 6,400 & 10,000 \\
+Underwriter & 90 & 6,400 & 10,000 \\
+Approver & 42 & 6,400 & 10,000 \\
+Disbursement ops & 72 & 6,400 & 10,000 \\
+Collections & 113 & 6,400 & 10,000 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+What this shows:
+\begin{itemize}
+\item Each fit application has exactly one actor per role, hence 6,400 fit edges per role.
+\item Every validation and test application's staff and intermediaries already appear in fit data, hence 10,000 edges for those roles.
+\item Borrowers are almost all new: only 23 of the 3,600 validation and test borrowers were seen in fit data. A new borrower has
+no node, so it adds nothing.
+\end{itemize}
+
+\subsection{The ``receive only'' rule for new applications}
+\label{sec:inductive}
+
+\begin{lstlisting}
+def edge_dict(mode):
+    d[("app", s, s)] = e_fit                                              # application -> actor: fit only
+    d[(s, "rev_" + s, "app")] = (e_fit if mode == "train" else e_all).flip(0)   # actor -> application
+\end{lstlisting}
+
+\begin{itemize}
+\item \textbf{During training}, the graph contains only fit applications and their edges.
+\item \textbf{When scoring} validation and test applications, fit applications still send information to the actors, but
+\emph{every} application receives information from its actors. A new application never sends anything.
+\end{itemize}
+
+Think of it as reading a reference book: a new application can look up what is known about its auditor, but it cannot write anything
+into the book. This copies real deployment, where a new application should be judged on past knowledge without changing that knowledge,
+and it stops one test application from influencing another. Learning that works on nodes not seen in training is called
+\textbf{inductive} learning.
+
+\section{The HGNN on a simple example}
+\label{sec:toy}
+
+Before the full model, here is the whole idea on a graph small enough to compute by hand. The numbers are invented for teaching.
+The real model does the same thing, but with 32 numbers per node instead of one, and with ReLU activations. Here ReLU is left out so that
+negative numbers stay visible.
+
+\subsection{The toy graph}
+
+There are four past (fit) applications and two roles, an auditor and an approver. A new application N arrives.
+
+\begin{center}
+\small
+\begin{tabular}{llll}
+\toprule
+Application & Auditor & Approver & Label \\
+\midrule
+A1 & CA\_X & AP\_1 & fraud \\
+A2 & CA\_X & AP\_2 & fraud \\
+A3 & CA\_Y & AP\_1 & clean \\
+A4 & CA\_Y & AP\_2 & clean \\
+\midrule
+N (new) & CA\_X & AP\_1 & unknown \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\begin{tikzpicture}[
+  app/.style={draw,rounded corners,minimum width=1.0cm,minimum height=0.6cm,font=\small},
+  act/.style={draw,circle,fill=Goldenrod!25,minimum size=1.0cm,font=\scriptsize,inner sep=1pt},
+  >=stealth]
+\node[app,fill=BrickRed!20] (A1) at (0,1.5) {A1};
+\node[app,fill=BrickRed!20] (A2) at (0,0.5) {A2};
+\node[app,fill=ForestGreen!15] (A3) at (0,-0.5) {A3};
+\node[app,fill=ForestGreen!15] (A4) at (0,-1.5) {A4};
+\node[act] (CX) at (3,1.0) {CA\_X};
+\node[act] (CY) at (3,-1.0) {CA\_Y};
+\node[act] (P1) at (-3,1.0) {AP\_1};
+\node[act] (P2) at (-3,-1.0) {AP\_2};
+\node[app,fill=NavyBlue!15,dashed] (N) at (6,1.0) {N};
+\draw[NavyBlue,thick] (A1)--(CX) (A2)--(CX) (A3)--(CY) (A4)--(CY);
+\draw[Orange,thick] (A1)--(P1) (A3)--(P1) (A2)--(P2) (A4)--(P2);
+\draw[->,dashed,thick,NavyBlue] (CX)--(N);
+\draw[->,dashed,thick,Orange] (P1) to[bend left=50] (N);
+\end{tikzpicture}
+
+\small Red boxes: fraud; green: clean; blue lines: auditor; orange lines: approver. N only \emph{receives} (dashed arrows).
+\end{center}
+
+A person can see the pattern straight away. CA\_X audited only frauds, CA\_Y only clean applications, and each approver handled
+one of each. So the auditor is the informative role, and N, which uses CA\_X, looks suspicious. The question is how the HGNN reaches the same conclusion.
+
+\subsection{What a row-wise model sees}
+
+Suppose each application has one attribute, $x$: A1 $=1$, A2 $=1$, A3 $=0$, A4 $=0$, and the new one has $x_N = 0$. A row-wise model
+(one that reads one row at a time, such as logistic regression) sees only $x_N = 0$, which looks like the clean applications, so it calls N clean.
+It has no idea who audited N.
+
+\subsection{Training gives each actor a learned value}
+
+Each actor gets a learned number, its \textbf{embedding}, which starts random. Training adjusts all weights so that each fit application's score moves
+towards its label. The adjustment (the gradient) flows back into the actors each application touches:
+\begin{itemize}
+\item CA\_X touches A1 and A2, both fraud: both push its value \emph{up}.
+\item CA\_Y touches A3 and A4, both clean: both push its value \emph{down}.
+\item AP\_1 touches one fraud and one clean application: the pushes cancel. The same happens for AP\_2. (In the real model, frauds carry extra weight,
+so a mixed actor ends up slightly risky rather than exactly neutral.)
+\end{itemize}
+
+Training also learns that auditor links matter more than approver links, because the auditor separates the labels and the approver does not.
+Suppose training ends with these values:
+
+\begin{center}
+\small
+\begin{tabular}{lr@{\hspace{2.5em}}lr}
+\toprule
+Actor & Learned value & Weight & Value \\
+\midrule
+CA\_X & $+2$ & Weight on an auditor message, $w_\text{ca}$ & 1.0 \\
+CA\_Y & $-2$ & Weight on an approver message, $w_\text{ap}$ & 0.5 \\
+AP\_1 & $0$ & Weight on the node's own value, $w_\text{self}$ & 1.0 \\
+AP\_2 & $0$ & Output: score $z = h^{(2)} - 3$ & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each application starts from its attribute, $h^{(0)}_v = x_v$. For simplicity, both layers use the same weights.
+
+\subsection{Layer 1}
+
+\textbf{Each actor averages its fit applications, then adds its own value:}
+\[
+h^{(1)}_{\text{CA\_X}} = \tfrac{1+1}{2} + 2 = 3,\quad
+h^{(1)}_{\text{CA\_Y}} = \tfrac{0+0}{2} - 2 = -2,\quad
+h^{(1)}_{\text{AP\_1}} = \tfrac{1+0}{2} + 0 = 0.5,\quad
+h^{(1)}_{\text{AP\_2}} = 0.5 .
+\]
+
+\textbf{Each application adds up role-weighted messages from its actors, plus its own value:}
+\[
+h^{(1)}_{N} = 1\cdot 2 + 0.5\cdot 0 + 1\cdot 0 = 2,\qquad
+h^{(1)}_{A1} = h^{(1)}_{A2} = 1\cdot 2 + 0.5\cdot 0 + 1\cdot 1 = 3,\qquad
+h^{(1)}_{A3} = h^{(1)}_{A4} = -2 .
+\]
+After one layer, N already looks risky, purely because of CA\_X's learned value.
+
+\subsection{Layer 2}
+
+Now the application collects its actors' \emph{layer-1} values, which already contain the average of each actor's other applications:
+\[
+h^{(2)}_{N} = 1\cdot h^{(1)}_{\text{CA\_X}} + 0.5\cdot h^{(1)}_{\text{AP\_1}} + 1\cdot h^{(1)}_N = 3 + 0.25 + 2 = 5.25 .
+\]
+The ``3'' from CA\_X carries the fact that CA\_X's other applications had $x = 1$, even though N itself has $x = 0$.
+
+\textbf{Score:} $z_N = 5.25 - 3 = 2.25$, so the probability is $\sigma(2.25) \approx 0.90$, and N is flagged. ($\sigma$ is the sigmoid function,
+$1/(1+e^{-z})$, which turns any number into a value between 0 and 1.)
+
+For comparison, take a new application M with CA\_Y, AP\_2 and $x_M = 0$. Then $h^{(1)}_M = -2$,
+$h^{(2)}_M = -2 + 0.25 - 2 = -3.75$, and its probability is $\sigma(-6.75) \approx 0.001$. M is not flagged.
+
+\subsection{The ring in the toy}
+
+The fit applications' final values are A1 $= 6.25$, A2 $= 6.25$, A3 $= -3.75$ and A4 $= -3.75$. k-means with $k = 2$ puts \{A1, A2\} in one cluster
+and \{A3, A4\} in the other. The first cluster is 100\% fraud, so it is called a \textbf{ring}.
+\begin{itemize}
+\item CA\_X has 2 of its 2 applications in the ring, so it is a member.
+\item AP\_1 has 1 of 2 (50\%). That meets the 50\% rule, but the real code also requires at least three applications. That rule exists to keep small,
+mixed actors like AP\_1 out.
+\item N's value, 5.25, is closer to 6.25 than to $-3.75$, so N is linked to the ring.
+\end{itemize}
+
+\subsection{The same example in the old homogeneous model}
+
+In the report's GraphSAGE graph, N is joined to every application it shares anyone with: A1 and A2 through CA\_X, and A1 and A3 through AP\_1. So its
+neighbours are \{A1, A2, A3\}, and the average of their attributes is $(1+1+0)/3 \approx 0.67$. The link to clean A3 through the uninformative
+approver dilutes the signal, and the model cannot tell an auditor link from an approver link.
+
+\subsection{What the toy example teaches}
+
+\begin{enumerate}
+\item \textbf{An actor's embedding is its memory.} CA\_X's value of $+2$ was learned from the labels of A1 and A2, and it is what makes N risky.
+Set it to 0 and N's probability drops from 0.90 to about 0.15.
+\item \textbf{Role-specific weights decide which links matter.}
+\item \textbf{Two layers bring in the actors' other applications.}
+\item \textbf{The weakness:} if N had a brand-new auditor, CA\_Z, there would be no CA\_Z node and no learned value. The model cannot judge people it has never seen.
+\end{enumerate}
+
+\section{The HGNN model in full (NB \S7)}
+\label{sec:model}
+
+This section builds the real model step by step, starting from neural-network pieces you already know.
+
+\subsection{Building block 1: an embedding table}
+
+\code{nn.Embedding(n, 16)} is a table with one row of 16 trainable numbers for each of $n$ IDs. Looking up an ID returns its row. It works
+like a layer's weights: it starts random (from a normal distribution) and gradient descent changes it. This is how an actor, which has no
+attributes in the data, gets a vector to start from.
+
+\subsection{Building block 2: message passing (``average your neighbours'')}
+
+A graph neural network layer updates each node by combining its own vector with the vectors of its neighbours. GraphSAGE does this with a mean:
+\[
+\mathbf{h}'_i = \mathbf{W}_\text{nbr}\Big(\frac{1}{|N(i)|}\sum_{j \in N(i)} \mathbf{h}_j\Big) + \mathbf{b} + \mathbf{W}_\text{self}\,\mathbf{h}_i .
+\]
+In words: average the neighbours' vectors, pass that average through one linear layer, pass the node's own vector through another linear layer, and add them.
+This is PyTorch Geometric's \code{SAGEConv}. If a node has no neighbours, the average is taken as zero.
+
+\subsection{Building block 3: one SAGEConv per relation, summed}
+
+\code{HeteroConv} runs a separate SAGEConv for each of the 18 relations, each with its own weights, and adds up the results for each destination node.
+That is what makes the model heterogeneous: an auditor message and an approver message are processed by different weights.
+
+\subsection{The model, piece by piece}
+
+\begin{lstlisting}
+class HGNN(nn.Module):
+    def __init__(self, in_dim, h=32, emb=16, drop=0.3):
+        self.emb    = {role: nn.Embedding(n_actors, 16)}       # learned ID vectors
+        self.app_in = nn.Linear(in_dim, 32)                    # application input layer
+        self.act_in = {role: nn.Linear(16 + 1, 32)}            # actor input layer per role
+        self.c1, self.c2 = conv(), conv()                      # two HeteroConv layers (18 SAGEConvs each)
+        self.out = nn.Linear(32, 1)                            # one fraud score per application
+\end{lstlisting}
+
+\textbf{Step 0: starting vectors.}
+\begin{itemize}
+\item Application: $\mathbf{h}^{(0)}_v = \mathrm{ReLU}(\mathbf{W}_\text{app}\mathbf{x}_v + \mathbf{b})$, which turns the 15 (or 84) input numbers into 32.
+\item Actor: take its 16-number embedding, append $\log(1 + d_a)$, where $d_a$ is how many fit applications it handled, and pass the 17 numbers through
+that role's linear layer and ReLU to get 32 numbers. The log of the count tells the model how busy an actor is. A busy approver
+with 191 applications says less per link than an auditor with 21.
+\end{itemize}
+
+\textbf{Step 1: layer 1.}
+\begin{itemize}
+\item Each actor averages the vectors of its fit applications (one relation, application $\to$ actor).
+\item Each application receives one message from each of its actors. An application has exactly one actor per role, so the ``average'' is just that actor's
+vector. The nine role messages are added together, each with its own weight:
+\[
+\mathbf{h}^{(1)}_v = \mathrm{ReLU}\Big(\sum_{\text{roles } s}\big[\mathbf{W}^{s}_\text{nbr}\,\mathbf{h}^{(0)}_{\text{actor}_s(v)} + \mathbf{b}^{s}\big] + \Big(\sum_s \mathbf{W}^{s}_\text{self}\Big)\mathbf{h}^{(0)}_v\Big).
+\]
+\item Dropout with $p = 0.3$ follows. During training it randomly sets 30\% of the numbers to zero (and scales up the rest), which stops the model relying too much
+on any one number. It is switched off when scoring.
+\end{itemize}
+
+\textbf{Step 2: layer 2.} The same operation with new weights, applied to the layer-1 vectors. Because each actor's layer-1 vector already contains the
+average of its fit applications, the application now ``sees'' every fit application that shares an actor with it. The result,
+$\mathbf{h}^{(2)}_v$, is 32 numbers. This is the \textbf{application embedding}.
+
+\textbf{Step 3: output.} One linear layer turns the embedding into a single number (a logit), and the sigmoid turns it into a probability:
+\[
+z_v = \mathbf{w}^{\top}_\text{out}\,\mathbf{h}^{(2)}_v + b, \qquad p_v = \sigma(z_v).
+\]
+
+\subsection{What the embedding contains, and what it does not}
+
+After two layers, an application's embedding depends on: its own attributes, its actors' learned vectors and degrees, and the attributes of the fit
+applications that share an actor with it. It does \emph{not} include the neighbours' fraud labels. Labels are used only in the loss.
+
+So how does the model know that ``CA\_3's applications were fraud''? Only through CA\_3's learned embedding, which training shapes using those labels
+(see the next section). In the base run, the neighbours' attributes carry no fraud signal, so the actor embeddings carry essentially all of it.
+This is why the HGNN behaves much like a learned lookup table of risky people.
+
+\subsection{Is it an R-GCN?}
+
+Not by name: the code uses \code{HeteroConv} with \code{SAGEConv}, not \code{RGCNConv}. Mathematically, though, one layer computes the same thing as an
+R-GCN (relational graph convolutional network) layer with mean normalisation: one weight matrix per relation applied to the mean of that relation's
+neighbours, plus one self term. Call it a ``heterogeneous GraphSAGE''. The deck's own wording is ``relation-specific SAGE layers''.
+
+\subsection{Size}
+
+By my count, the base-run model has about 214,000 trainable numbers. About 75,000 are in the 36 SAGEConvs (18 relations $\times$ 2 layers), about 6,000
+are in the input and output layers, and about 133,000 are the actor embeddings (8,326 actors $\times$ 16), most of them for borrowers.
+
+\section{How the HGNN is trained (NB \S7, \texttt{train\_hgnn})}
+\label{sec:train}
+
+\subsection{The loss: weighted binary cross-entropy}
+
+For each fit application, binary cross-entropy measures how wrong the predicted probability is: it is small when a fraud gets a high probability or a clean
+application gets a low one. The problem is that there are 6,323 clean and only 77 fraud applications, so the model could get a low loss by calling
+everything clean. The fix is to weight fraud errors more:
+\[
+\mathcal{L} = -\frac{1}{6400}\sum_{v \in \text{fit}}\Big[\, w\,y_v \log p_v + (1 - y_v)\log(1 - p_v)\Big],
+\qquad w = \frac{6{,}323}{77} \approx 82 .
+\]
+In words, missing a fraud costs about 82 times as much as a false alarm on one clean application. In code:
+\begin{lstlisting}
+pos_weight = torch.tensor([(yf == 0).sum() / (yf == 1).sum()])     # about 82
+loss = F.binary_cross_entropy_with_logits(logit, yf, pos_weight=pos_weight)
+\end{lstlisting}
+
+\subsection{How the actor embeddings learn}
+
+The gradient of the loss with respect to one application's logit is
+\[
+\frac{\partial \mathcal{L}}{\partial z_v} \propto (1 - y_v)\,p_v - w\,y_v\,(1 - p_v) .
+\]
+It is negative for a fraud, which pushes its score up (with weight $w$), and positive for a clean application, which pushes its score down.
+Backpropagation carries these pushes into every actor that the application touches:
+\begin{itemize}
+\item \textbf{CA\_3} handled 21 fit applications, all fraud. All 21 push its embedding the same way, towards ``raise the score''. After training, any
+application attached to CA\_3, including a new test application, inherits a high score.
+\item \textbf{UW\_12} handled 91, of which 11 were fraud. The pushes partly cancel, and it ends up mildly risky.
+\item \textbf{A busy clean approver} with 191 applications and no fraud gets only downward pushes and ends up safe.
+\end{itemize}
+In effect, training learns a smoothed fraud rate for every actor and stores it in that actor's embedding.
+
+\textbf{Borrowers can memorise.} A fit borrower usually has exactly one application, so its embedding receives gradient from that one application only. It
+can be moved to fit that application's label. This makes the training-set embeddings separate fraud from clean perfectly, but it does not help test
+applications, whose borrowers are new.
+
+\subsection{The optimiser: Adam}
+
+Adam is gradient descent with two improvements: it keeps a running average of recent gradients (momentum) and scales each weight's step by how large its
+gradients have been. The settings are learning rate 0.005 and weight decay $10^{-4}$. Weight decay adds $10^{-4}$ times each weight to its gradient, which gently pulls
+weights towards zero and helps against overfitting.
+
+\subsection{The training loop}
+
+\begin{lstlisting}
+for ep in range(1, epochs + 1):                       # up to 400 epochs
+    model.train(); opt.zero_grad()
+    logit, _ = model(x_app[:nF], ed_tr)               # forward pass on the fit graph
+    loss = F.binary_cross_entropy_with_logits(logit, yf, pos_weight=pos_weight)
+    loss.backward(); opt.step()                       # one gradient step
+    model.eval()
+    with torch.no_grad():
+        p = torch.sigmoid(model(x_app, ed_in)[0]).numpy()   # score everyone on the inference graph
+    ap = average_precision_score(yv, p[nF:nF + nV])         # validation PR-AUC
+    if ap > best + 1e-4: save weights, reset counter
+    else: counter += 1; stop if counter reaches 60
+\end{lstlisting}
+
+In plain steps:
+\begin{enumerate}
+\item \textbf{Full-batch training.} The whole fit graph fits in memory, so each epoch is one forward pass over all 6,400 fit applications and one gradient step.
+\item \textbf{Check on validation after every epoch.} Switch off dropout, score the 1,600 validation applications using the inference graph, and compute their PR-AUC.
+\item \textbf{Early stopping.} Keep a copy of the weights from the best validation epoch. If 60 epochs pass without improvement, stop. At the end, reload the best weights.
+This prevents overfitting: training past the best point would fit the training data better but generalise worse.
+\item \textbf{Final scoring.} Run the best model once on the inference graph to get scores and embeddings for all 10,000 applications.
+\end{enumerate}
+
+Nothing about the test applications is used at any point in training or selection.
+
+%=====================================================================
+\part{Rings}
+%=====================================================================
+
+\section{Finding rings with k-means (NB \S8)}
+\label{sec:rings}
+
+\subsection{The order of operations}
+
+It helps to be clear about what happens when:
+\begin{enumerate}
+\item \textbf{Train the HGNN} as a fraud/no-fraud classifier (Section~\ref{sec:train}). The embeddings and the classifier are trained \emph{together} by the same loss.
+The embedding is simply the model's last hidden layer. There is no separate step that first makes embeddings and then fits a classifier on them.
+\item \textbf{After training}, take the 32-number embedding of each of the 6,400 fit applications and run k-means on them. This step uses no labels.
+\item \textbf{Use the fit labels only to name the clusters}: clusters that are mostly fraud are called rings.
+\item \textbf{For a new application}, one forward pass gives both its score and its embedding. The embedding is assigned to the nearest k-means centre.
+\end{enumerate}
+
+\subsection{The steps in code}
+
+\begin{lstlisting}
+E = h["app"].numpy()
+E = E / (np.linalg.norm(E, axis=1, keepdims=True) + 1e-9)              # 1. scale each vector to length 1
+km = KMeans(n_clusters=8, n_init=10, random_state=0).fit(E[:nF])        # 2. k-means on fit applications
+rings = st[(st["size"] >= 10) & (st.rate >= 0.5)]                       # 3. rings = big, mostly-fraud clusters
+mem += g[(g["size"] >= 3) & (g["sum"] / g["size"] >= 0.5)].index        # 4. ring members
+test_cluster = km.predict(E[nF + nV:])                                  # 5. link new applications
+\end{lstlisting}
+
+\begin{enumerate}
+\item \textbf{Scale to length 1.} Each embedding is divided by its length, so clustering depends on the vector's direction, not its size. (On
+unit-length vectors, distance is a direct function of the angle between them.)
+\item \textbf{k-means with $k = 8$} on the fit embeddings, with 10 random restarts. The best result is kept.
+\item \textbf{Ring rule.} A cluster with at least 10 applications and a fit fraud rate of at least 50\% is a ring. Rings are named Ring A, Ring B and so on, from largest to smallest.
+\item \textbf{Member rule.} An actor (not a borrower) is a member of a ring if it handled at least 3 fit applications and at least half of them fall in that ring.
+\item \textbf{Linking.} A validation or test application goes to its nearest cluster centre. If that cluster is a ring, the application is linked to it.
+\end{enumerate}
+
+\subsection{Why the k-means clusters end up meaningful}
+
+k-means only groups similar vectors. The groups mean something because the embeddings were trained to separate fraud from clean. So the clustering is not
+discovering structure from scratch: it is grouping applications that the classifier already sees as similar. This is why the ring clusters on the fit data
+come out 100\% fraud.
+
+%=====================================================================
+\part{The experiments and results}
+%=====================================================================
+
+\section{Experiment A: the base run (NB \S9)}
+\label{sec:base}
+
+\textbf{What it tests.} Can the graph alone find fraud? The HGNN gets only the six base attributes (15 numbers), which have no fraud signal, plus the graph.
+It is trained five times with different seeds.
+
+\begin{center}
+\small
+\begin{tabular}{rrrrrrrrr}
+\toprule
+Seed & PR-AUC & ROC-AUC & TP & FP & F1 & Threshold & Caught (CR / SS / BO) & Best epoch \\
+\midrule
+42 & 0.908 & 0.968 & 22 & 6 & 0.846 & 0.274 & 15 / 7 / 0 & 208 \\
+1 & 0.919 & 0.960 & 22 & 2 & 0.917 & 0.995 & 15 / 7 / 0 & 271 \\
+2 & 0.764 & 0.932 & 16 & 1 & 0.780 & 0.988 & 15 / 1 / 0 & 55 \\
+3 & 0.902 & 0.939 & 21 & 9 & 0.778 & 0.005 & 15 / 6 / 0 & 397 \\
+4 & 0.794 & 0.951 & 19 & 5 & 0.792 & 0.983 & 15 / 4 / 0 & 104 \\
+\midrule
+\textbf{Mean} & \textbf{0.857} & 0.950 & 20.0 & 4.6 & 0.823 & & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{How to read it.}
+\begin{itemize}
+\item Chance level is 0.012, and the average is 0.857, so the graph carries strong signal.
+\item \textbf{Every seed catches all 15 Collusive Ring frauds.} These have five or more fraud-only actors, so they are easy.
+\item \textbf{Synthetic Shell varies from 1/7 to 7/7.} Its only fraud-only link in the strict graph is the CA auditor (the guarantor is excluded), so it is a weaker signal.
+\item \textbf{Bust Out is never caught.} It shares only a mule account with other frauds, and mule links are excluded.
+\item \textbf{The thresholds jump around} (0.005 to 0.995). The scores are not calibrated probabilities: they come from a heavily weighted loss. Only the ranking
+and the validation-chosen cut-off matter.
+\item \textbf{The seeds differ a lot} (0.764 to 0.919), because the validation and test sets have very few frauds (Section~\ref{sec:stats}).
+\end{itemize}
+
+\section{Ring results (NB \S8, slides 10 and 11)}
+\label{sec:ringresults}
+
+\subsection{The rings found (seed 42)}
+
+\begin{center}
+\small
+\begin{tabular}{lrrl}
+\toprule
+Cluster & Size & Fraud & Note \\
+\midrule
+Ring A (cluster 5) & 49 & 49 & 100\% fraud \\
+Ring B (cluster 1) & 28 & 28 & 100\% fraud \\
+Cluster 2 & 1,973 & 0 & clean \\
+Cluster 0 & 516 & 0 & clean \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The two rings together hold all 77 fit frauds and no clean application.
+\begin{itemize}
+\item \textbf{Ring A members (11):} APPR\_1, APPR\_2, CA\_1, CA\_2, COLL\_1, COLL\_2, LVA\_1, LVA\_2, LVA\_3, OPS\_1, OPS\_2.
+\item \textbf{Ring B members (2):} CA\_3, COLL\_3.
+\item All 13 members come from the generator's fraud-only groups. This is the ``13-member ring with no false members'' on slide~10.
+\end{itemize}
+
+The brokers, field agents and underwriters from the fraud pools are \emph{not} members, because most of their applications are clean (for example, UW\_12 has
+11 frauds in 91 applications).
+
+\subsection{Linking test applications}
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Test group & Linked to a ring \\
+\midrule
+Collusive Ring frauds & 15 / 15 \\
+Synthetic Shell frauds & 6 / 7 \\
+Bust Out frauds & 0 / 2 \\
+Clean applications & 3 / 1,976 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+So 21 of the 22 ring-type test frauds are linked, against only 3 of the 1,976 clean applications.
+
+\subsection{The plot (slide 11)}
+
+The embeddings have 32 dimensions, which cannot be drawn. \textbf{PCA} (principal component analysis) finds the two directions along which the fit embeddings
+vary most, and projects each test embedding onto them, giving a 2-D picture. It is only for display: the linking uses all 32 dimensions. In the plot, the
+frauds sit apart from the cloud of clean applications, and several fraud points overlap.
+
+\subsection{What to understand about the ring result}
+
+\begin{warnbox}[The ring rule reduces to counting on this data]
+Because the ring clusters contain all fit frauds and no clean applications, the member rule ``at least half of the actor's applications are in the ring''
+becomes ``at least half of the actor's applications are fraud''. Counting this directly on the fit data gives the same 13 actors plus one broker,
+DSA\_102 (7 frauds in 13). DSA\_102 is missing only because its frauds are split between Ring A and Ring B, and the rule is checked one ring at a time.
+\end{warnbox}
+
+\begin{itemize}
+\item \textbf{Part of the perfect separation is memorisation.} Ring A and Ring B contain Bust Out fit applications, even though Bust Out cases share no fraud-only
+actor in the strict graph. The most likely explanation is the per-borrower embeddings, which let the model fit the training labels directly (Section~\ref{sec:train}).
+\item \textbf{Ring A and Ring B are not two real rings.} The generator has one fraud pool per role, and both clusters mix all three fraud types.
+\end{itemize}
+
+\section{Worked example: APP\_100025 (NB \S10, slide 7)}
+
+The notebook follows one test application through the model.
+
+\textbf{Step 1: input.} Proprietorship, Tier 1, Construction, Rented office, owner age 38, Udyam registered. These become 15 numbers.
+
+\textbf{Step 2: attach to the graph.}
+\begin{center}
+\small
+\begin{tabular}{llrr}
+\toprule
+Role & Actor & Fit applications & Fit frauds \\
+\midrule
+Borrower & ENT\_1372718 & new: no node & -- \\
+DSA & DSA\_101 & 21 & 9 \\
+Field agent & FVA\_14 & 47 & 5 \\
+CA auditor & CA\_3 & 21 & 21 \\
+Legal agent & LVA\_3 & 7 & 7 \\
+Underwriter & UW\_12 & 91 & 11 \\
+Approver & APPR\_2 & 13 & 13 \\
+Disbursement ops & OPS\_2 & 18 & 18 \\
+Collections & COLL\_2 & 10 & 10 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Its eight known actors together handled 171 \emph{distinct} fit applications. (Their counts add up to 228, but some applications share several of these actors.)
+
+\textbf{Step 3: message passing.} In layer 1, each actor averages its fit applications and the application collects its 8 actors' vectors, with one weight
+matrix per role. In layer 2, the application collects its actors' updated vectors. The result is a 32-number embedding shaped by those 171 applications.
+
+\textbf{Step 4: outputs.} Fraud probability 1.0000, against the seed-42 threshold of 0.274, so an alert is raised. Its nearest cluster is Ring A. The
+label, checked only afterwards, is Collusive Ring.
+
+\textbf{Why it scores so high.} Five of its actors (CA\_3, OPS\_2, APPR\_2, COLL\_2, LVA\_3) have 100\% fraud histories. Their learned embeddings say ``risky'', and
+that is enough.
+
+\section{Experiment B: the signal quality sweep (NB \S5 and \S11, slide 8)}
+\label{sec:sweep}
+
+\subsection{The problem this experiment addresses}
+
+Besides the six basic attributes, the data has 52 ``upstream'' columns. These are scores that a bank's other checks would produce before sanctioning a loan:
+a document-tampering score, a GST-versus-bank mismatch, workflow flags like an underwriter override, shared-device counts, and so on.
+
+The generator created these columns directly from the fraud label (Section~\ref{sec:gen}). A fraud application might get a tampering score of about 0.8 while
+a clean one gets about 0.05. Used as generated, they give the answer away, so every model scores a perfect 1.0. That is not realistic: real upstream checks miss a
+lot.
+
+\subsection{What the experiment does}
+
+It weakens those 52 columns on purpose. The level of weakening is the \textbf{signal quality} $q$. For each application and each of the 52 columns, independently:
+\begin{itemize}
+\item with probability $q$, the real value is kept;
+\item otherwise, it is replaced by the value from a randomly chosen \emph{clean} fit application.
+\end{itemize}
+
+A fraud application whose value was replaced now looks clean in that column. The code (NB~\S5):
+\begin{lstlisting}
+def degrade(frame, q, seed=2026):
+    rng = np.random.default_rng(seed)
+    clean_fit = df.loc[fit_idx][y.loc[fit_idx] == 0]
+    for c in LABEL_DEPENDENT:                                  # the 52 columns
+        miss = rng.random(len(X)) > q                          # True with probability 1 - q
+        X.loc[miss, c] = rng.choice(clean_fit[c].values, size=int(miss.sum()))
+\end{lstlisting}
+
+\begin{center}
+\begin{tabular}{lX}
+\toprule
+$q$ & Meaning \\
+\midrule
+100\% & Untouched: the upstream checks catch everything. \\
+50\% & About half of each column's fraud evidence is erased. \\
+25\% & About three quarters erased. \\
+10\% & About 90\% erased: the checks almost always miss. \\
+0\% & All erased: every application looks clean in these columns. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Why also change clean applications?} Replacing a clean value with another clean value does not change anything on average. Treating every row the same
+way means the label is not used to decide what to weaken.
+
+\textbf{The fixed seed (2026)} means every model sees exactly the same weakened data at a given level.
+
+\subsection{The models compared}
+
+At each level, three models get all 67 pre-sanction features (84 numbers after encoding):
+\begin{itemize}
+\item \textbf{Logistic regression.} A linear model: a weighted sum of the inputs passed through a sigmoid. Settings: \code{class_weight="balanced"} (the same idea as the
+fraud weight of 82), \code{C=0.5} (a regularisation strength).
+\item \textbf{XGBoost.} An ensemble of 200 small decision trees (depth 4), each one correcting the errors of the previous ones. \code{scale_pos_weight} plays the role of
+the fraud weight.
+\item \textbf{The HGNN} with the same 84 inputs plus the graph, trained with three seeds (42, 1, 2).
+\end{itemize}
+
+Logistic regression and XGBoost are \textbf{row-wise}: they read one application's row and cannot see who handled it.
+
+\subsection{Results}
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Signal quality $q$ & Logistic regression & XGBoost & HGNN (mean of 3 seeds) \\
+\midrule
+100\% & 1.000 & 1.000 & 1.000 \\
+50\% & 0.998 & 0.959 & 0.996 \\
+25\% & 0.900 & 0.933 & 0.945 \\
+10\% & 0.544 & 0.363 & 0.847 \\
+0\% & 0.017 & 0.016 & 0.753 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{HGNN per seed:}
+\begin{center}
+\small
+\begin{tabular}{lrrrrrl}
+\toprule
+$q$ & Seed & PR-AUC & TP & FP & Caught CR / SS / BO & Ring linkage CR / SS / clean \\
+\midrule
+100\% & 42 & 1.000 & 22 & 0 & 15 / 6 / 1 & 15/15, 7/7, 3 \\
+100\% & 1 & 1.000 & 24 & 1 & 15 / 7 / 2 & no ring found \\
+100\% & 2 & 1.000 & 23 & 0 & 15 / 7 / 1 & 15/15, 7/7, 0 \\
+50\% & 42 & 1.000 & 23 & 0 & 15 / 7 / 1 & 15/15, 7/7, 2 \\
+50\% & 1 & 0.993 & 23 & 2 & 15 / 7 / 1 & no ring found \\
+50\% & 2 & 0.995 & 22 & 1 & 15 / 7 / 0 & 15/15, 7/7, 1 \\
+25\% & 42 & 0.954 & 22 & 0 & 15 / 6 / 1 & 15/15, 7/7, 6 \\
+25\% & 1 & 0.924 & 20 & 0 & 15 / 5 / 0 & 15/15, 6/7, 3 \\
+25\% & 2 & 0.956 & 20 & 0 & 13 / 6 / 1 & 15/15, 7/7, 2 \\
+10\% & 42 & 0.865 & 19 & 0 & 15 / 4 / 0 & 15/15, 4/7, 1 \\
+10\% & 1 & 0.838 & 17 & 2 & 14 / 3 / 0 & 15/15, 5/7, 13 \\
+10\% & 2 & 0.836 & 20 & 3 & 15 / 5 / 0 & 15/15, 4/7, 2 \\
+0\% & 42 & 0.658 & 14 & 7 & 13 / 1 / 0 & 13/15, 1/7, 10 \\
+0\% & 1 & 0.899 & 20 & 3 & 15 / 5 / 0 & 15/15, 5/7, 3 \\
+0\% & 2 & 0.701 & 13 & 2 & 13 / 0 / 0 & 14/15, 2/7, 5 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{How to read it}
+
+\begin{itemize}
+\item \textbf{When the upstream checks are good, any model works}, so the graph adds nothing.
+\item \textbf{As the checks get worse, the row-wise models lose their only evidence}, and at 0\% they are at chance (about 0.017).
+\item \textbf{The HGNN still has a second source of evidence: who handled the application.} A new application audited by CA\_3 still looks risky even when all its
+upstream columns look clean. That is why it holds at 0.85 and 0.75.
+\end{itemize}
+
+\begin{sayit}[One-line version for the talk]
+``We simulated upstream KYB checks of decreasing quality. When they're strong, every model works; when they're weak or missing,
+only the graph model still finds fraud, because it uses the people connected to the application.''
+\end{sayit}
+
+\subsection{Things to be aware of}
+
+\begin{itemize}
+\item \textbf{The weakening is simulated}, not measured from real systems.
+\item \textbf{Why logistic regression still scores 0.54 at 10\%.} Each of the 52 columns is kept separately with a 10\% chance, so a typical fraud application still has about
+5 of its 52 signals intact ($52 \times 0.1$).
+\item \textbf{Why the HGNN at 0\% (0.753) is below the base run (0.857).} Both have no useful input signal, but at 0\% the model gets 84 inputs, mostly noise, instead of 15.
+More noise gives it more to overfit, and the three seeds vary widely (0.658 to 0.899).
+\item \textbf{Ring finding is not always stable.} With seed 1 at 100\% and at 50\%, k-means found no ring at all (no cluster passed the ring rule).
+\end{itemize}
+
+%=====================================================================
+\part{What the results do and do not show}
+%=====================================================================
+
+\section{Honest reading of the results (slide 12)}
+\label{sec:honest}
+
+The deck lists four limits. You should be able to explain each one and a few more.
+
+\begin{enumerate}
+\item \textbf{Synthetic data.} Every result is on generated data, and the signal quality is simulated, not measured.
+\item \textbf{Small test set.} 24 test frauds: one case moves recall by about 4 points, and the base-run PR-AUC ranges from 0.764 to 0.919 across seeds.
+\item \textbf{Generator identifiers.} The generator gives some actor IDs only to fraud (Section~\ref{sec:planted}). The deck reports that a simple per-actor
+fraud-count lookup reaches test PR-AUC 0.918, so part of the graph signal is these IDs. (This lookup comes from the team's earlier \code{actor_analysis.py}
+script, not from the final notebook. It scores each new application by its riskiest known actor's fit fraud rate.)
+\item \textbf{Bust Out fraud.} It is linked to the ring only through mule accounts, which the strict graph excludes, so it is not detected.
+\end{enumerate}
+
+\textbf{Further points to be ready for:}
+\begin{itemize}
+\item \textbf{The lookup (0.918) is higher than the HGNN's average (0.857).} On this dataset, plain counting is at least as good at classification.
+The HGNN's advantages are that one model gives both the score and the ring link, and that it can also use application attributes when they exist (Experiment B).
+\item \textbf{The model partly memorises identities.} Its learned per-actor embeddings work like a learned lookup table. It has nothing to say about
+people it has never seen.
+\item \textbf{There is no test on unseen people.} Every test application's staff already appear in the fit data. A stronger test would hold out whole actors or whole
+rings.
+\item \textbf{The ring result reduces to counting} (Section~\ref{sec:ringresults}).
+\item \textbf{The comparison on slide 9 is not like-for-like.} It sets graph-feature XGBoost (0.667) and GraphSAGE (0.762), both from the report, beside the HGNN (0.857).
+The report's models used 14 attributes, one run, and a rule that ignored anyone handling more than 30 applications. The HGNN uses 6 attributes, the average of 5 seeds,
+no such rule, and learned per-actor embeddings. The HGNN's worst seed (0.764) is about equal to GraphSAGE.
+\item \textbf{No time-based test.} A real system should be tested on applications that arrive after the training period.
+\item \textbf{No MLP was trained.} Slide~9's claim that any row-wise deep model would fail is an argument, not a measured result. In the base run the inputs carry no signal, so
+it is a reasonable argument.
+\end{itemize}
+
+\section{Report versus deck versus final code}
+\label{sec:gaps}
+
+Examiners may have read the report, which describes an earlier stage of the project.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{p{3.2cm}XX}
+\toprule
+Topic & Report & v3 deck and final notebook \\
+\midrule
+Final model & GraphSAGE on an application-only graph. The report says it is ``not a fully heterogeneous, relation-specific GNN'' and lists heterogeneous relations as future work. & Heterogeneous GNN: 10 node types, 18 relations. \\
+Output & Score only. The report says the model ``does not output a named culprit''. & Score, linked ring and the actors involved. \\
+Headline & GraphSAGE PR-AUC 0.762, 17 caught, 1 false alarm. & HGNN average PR-AUC 0.857 over 5 seeds (seed 42: 22 caught, 6 false alarms). \\
+Inputs & 14 attributes. & 6 (base run) or 67 (Experiment B). \\
+Busy actors & Entities with more than 30 applications ignored. & All kept; log of the count used as an input. \\
+Upstream signals & Removed. & Added back and weakened on purpose (Experiment B). \\
+Reproducibility & Says the data could not be regenerated exactly. & \code{gen_full.py} regenerates the 96-column data exactly (seed 42). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{sayit}[If asked ``the report says GraphSAGE, why does the deck say HGNN?'']
+``The HGNN is the follow-up work after the report. The report's future-work section names heterogeneous relation types as the next step, and this is that step.''
+\end{sayit}
+
+Small wording points in the deck:
+\begin{itemize}
+\item Slide~6 says ``every participant becomes a node''. Guarantors and mule accounts are excluded, and people not seen in fit data get no node.
+\item Slide~3 says there are 11 participant roles; the model uses 9.
+\item Slide~5 says label-derived columns are dropped, but slide~8 adds 52 of them back in weakened form. Explain that slide~8 is a separate experiment.
+\end{itemize}
+
+%=====================================================================
+\part{Presenting}
+%=====================================================================
+
+\section{Slide by slide: what to say and where it comes from}
+
+\begin{center}
+\small
+\begin{longtable}{p{2.6cm}p{8.6cm}p{2.6cm}}
+\toprule
+Slide & What to say & Code \\
+\midrule
+\endhead
+1. Title & A synthetic-data study. One model gives two answers. & -- \\
+2. At a glance & Problem, approach, outcome. Q1 is classification, Q2 is attribution. & NB intro \\
+3. Problem & Rings share people; each application can pass on its own; the signal is repeated sharing. The output is for analysts. & -- \\
+4. Data and design & 10,000 applications, 120 frauds, three fraud types. Stratified split 6,400 / 1,600 / 2,000. Learning on fit data only, threshold on validation, test once. Strict graph. & NB \S2--\S4, \code{gen_full.py} \\
+5. Data flow & Top lane: training on fit data (audit, split, graph, HGNN, rings). Bottom lane: a new application is attached to known actors, passes once through the model, and gets a score and a ring. It receives but never sends. & NB \S6--\S8 \\
+6. Graph and model & 10 node types, 18 relations, each with its own weights. Two layers, so the application sees its actors' other applications. Weighted loss, best epoch on validation, 5 seeds. & NB \S6--\S7 \\
+7. Worked example & APP\_100025: 8 known actors and a new borrower; 171 linked applications; score 1.0 against threshold 0.274; Ring A; label checked afterwards. & NB \S10 \\
+8. Result 1 & Strong upstream signals make every model perfect. As they weaken, row-wise models collapse and the HGNN holds (0.847 at 10\%, 0.753 at 0\%). & NB \S5, \S11 \\
+9. Why a GNN & Collusion is about relationships. Mention 0.667 / 0.762 / 0.857, with the caveat that the setups differ. It works on new applications and explains itself. & NB \S9 \\
+10. Result 2 & A 13-member ring of auditors and bank staff, with no outsiders. Brokers, field agents and underwriters are left out because they also serve clean loans. & NB \S8, \S9 \\
+11. Result 3 & 21 of 22 ring-type test frauds linked, 3 of 1,976 clean. Bust Out not linked. Show the risk card. & NB \S9 \\
+12. Scope & Synthetic data, small test set, generator IDs (lookup 0.918), Bust Out. Say these openly; it builds trust. & -- \\
+13. Conclusion & Classification, attribution, linkage. For review, not automatic decisions. & NB \S12 \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\section{Glossary}
+
+\begin{description}[style=nextline,leftmargin=0pt]
+\item[Actor] A person or account linked to an application: borrower, broker (DSA), field agent, auditor, legal agent, underwriter, approver, disbursement officer, collections agent.
+\item[Archetype] A type of fraud: Collusive Ring, Synthetic Shell or Bust Out.
+\item[Embedding] A learned vector that represents something. Actors have learned ID embeddings; applications get an embedding from the model's last hidden layer.
+\item[Epoch] One pass of training. Here, one full-batch gradient step on all fit applications.
+\item[Early stopping] Stop training when the validation score stops improving, and keep the best weights.
+\item[Fit set] The training set: 6,400 applications.
+\item[Heterogeneous graph] A graph with several types of nodes and edges.
+\item[Inductive] Able to score nodes that were not in the graph during training.
+\item[Label-dependent column] A column the generator created by looking at the fraud label, so it reveals fraud.
+\item[Leakage] Information in the inputs that would not be available at decision time, or that contains the answer.
+\item[Message passing] A GNN layer: each node combines its own vector with its neighbours' vectors.
+\item[PR-AUC / average precision] How well frauds are ranked above clean applications. Chance level here is 0.012; 1.0 is perfect.
+\item[Ring] A k-means cluster of fit-application embeddings with at least 10 applications and a fraud rate of at least 50\%.
+\item[Row-wise model] A model that reads one application at a time, such as logistic regression or XGBoost.
+\item[Seed] A number that fixes the randomness of a run, so it can be repeated.
+\item[Signal quality $q$] The probability that each upstream signal keeps its real value in Experiment B.
+\item[Stratified split] A split that keeps the fraud rate the same in every part.
+\item[Strict graph] The graph without guarantor and mule-account links.
+\item[Threshold] The score cut-off above which an alert is raised; chosen to maximise F1 on validation.
+\end{description}
+
+\section{Numbers to remember}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{Xr}
+\toprule
+Applications / columns / frauds & 10,000 / 96 / 120 (1.2\%) \\
+Fraud types & CR 50, SS 40, BO 30 \\
+Fit / validation / test (frauds) & 6,400 (77) / 1,600 (19) / 2,000 (24) \\
+Test frauds by type & CR 15, SS 7, BO 2 \\
+Features: base / all pre-sanction / label-dependent & 6 / 67 / 52 \\
+Encoded inputs: base / all & 15 / 84 \\
+Node types / relation types & 10 / 18 \\
+Actor nodes (borrowers) & 8,326 (6,383) \\
+Hidden size / actor embedding / dropout & 32 / 16 / 0.3 \\
+Learning rate / weight decay / patience / max epochs & 0.005 / $10^{-4}$ / 60 / 400 \\
+Fraud weight in the loss & about 82 \\
+Base run PR-AUC, mean (range) & 0.857 (0.764--0.919) \\
+Base run seed 42: caught / false alarms / threshold & 22 / 6 / 0.274 \\
+Sweep, HGNN at 10\% / 0\% & 0.847 / 0.753 \\
+Sweep, LR / XGBoost at 10\% & 0.544 / 0.363 \\
+Sweep, LR / XGBoost at 0\% & 0.017 / 0.016 \\
+Report's graph-feature XGBoost / GraphSAGE & 0.667 / 0.762 \\
+Per-actor lookup (deck, slide 12) & 0.918 \\
+Rings (seed 42): Ring A / Ring B fit applications & 49 / 28 \\
+Ring members & 13 (11 in A, 2 in B) \\
+Test linkage CR / SS / BO / clean & 15/15, 6/7, 0/2, 3/1,976 \\
+Worked example: linked fit applications & 171 \\
+Chance-level PR-AUC on test & 0.012 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}
