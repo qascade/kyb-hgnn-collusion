@@ -1,0 +1,154 @@
+{
+ "q": 0.25,
+ "n_features": 67,
+ "n_cond": 52,
+ "n_inputs": 84,
+ "models": {
+  "Logistic Regression": {
+   "test_prauc": 0.8995880905496525,
+   "test_roc": 0.9641109986504723,
+   "tp": 21,
+   "fp": 4,
+   "f1": 0.8571428571428571,
+   "by_arch": {
+    "Collusive_Ring": 13,
+    "Synthetic_Shell": 7,
+    "Bust_Out": 1
+   }
+  },
+  "XGBoost (application only)": {
+   "test_prauc": 0.9329615821962312,
+   "test_roc": 0.9947494939271255,
+   "tp": 16,
+   "fp": 0,
+   "f1": 0.8,
+   "by_arch": {
+    "Collusive_Ring": 10,
+    "Synthetic_Shell": 6,
+    "Bust_Out": 0
+   }
+  },
+  "Heterogeneous GNN": [
+   {
+    "test_prauc": 0.9537427723081733,
+    "test_roc": 0.9870951417004048,
+    "tp": 22,
+    "fp": 0,
+    "f1": 0.9565217391304348,
+    "by_arch": {
+     "Collusive_Ring": 15,
+     "Synthetic_Shell": 6,
+     "Bust_Out": 1
+    },
+    "seed": 42,
+    "best_epoch": 7,
+    "rings": {
+     "linked": {
+      "Collusive_Ring": 15,
+      "Synthetic_Shell": 7,
+      "Bust_Out": 1
+     },
+     "clean_linked": 6,
+     "ring_members": [
+      "APPR_1",
+      "APPR_2",
+      "CA_1",
+      "CA_2",
+      "CA_3",
+      "COLL_1",
+      "COLL_2",
+      "COLL_3",
+      "DSA_102",
+      "LVA_1",
+      "LVA_2",
+      "LVA_3",
+      "OPS_1",
+      "OPS_2"
+     ],
+     "members_planted": 14,
+     "members_other": []
+    }
+   },
+   {
+    "test_prauc": 0.9242623278816617,
+    "test_roc": 0.9932945344129555,
+    "tp": 20,
+    "fp": 0,
+    "f1": 0.9090909090909091,
+    "by_arch": {
+     "Collusive_Ring": 15,
+     "Synthetic_Shell": 5,
+     "Bust_Out": 0
+    },
+    "seed": 1,
+    "best_epoch": 4,
+    "rings": {
+     "linked": {
+      "Collusive_Ring": 15,
+      "Synthetic_Shell": 6,
+      "Bust_Out": 1
+     },
+     "clean_linked": 3,
+     "ring_members": [
+      "APPR_1",
+      "APPR_2",
+      "CA_1",
+      "CA_2",
+      "CA_3",
+      "COLL_1",
+      "COLL_2",
+      "COLL_3",
+      "DSA_102",
+      "LVA_1",
+      "LVA_2",
+      "LVA_3",
+      "OPS_1",
+      "OPS_2"
+     ],
+     "members_planted": 14,
+     "members_other": []
+    }
+   },
+   {
+    "test_prauc": 0.9559297927790489,
+    "test_roc": 0.9820344129554657,
+    "tp": 20,
+    "fp": 0,
+    "f1": 0.9090909090909091,
+    "by_arch": {
+     "Collusive_Ring": 13,
+     "Synthetic_Shell": 6,
+     "Bust_Out": 1
+    },
+    "seed": 2,
+    "best_epoch": 2,
+    "rings": {
+     "linked": {
+      "Collusive_Ring": 15,
+      "Synthetic_Shell": 7,
+      "Bust_Out": 1
+     },
+     "clean_linked": 2,
+     "ring_members": [
+      "APPR_1",
+      "APPR_2",
+      "CA_1",
+      "CA_2",
+      "CA_3",
+      "COLL_1",
+      "COLL_2",
+      "COLL_3",
+      "DSA_102",
+      "LVA_1",
+      "LVA_2",
+      "LVA_3",
+      "OPS_1",
+      "OPS_2"
+     ],
+     "members_planted": 14,
+     "members_other": []
+    }
+   }
+  ]
+ }
+}

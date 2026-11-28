@@ -1,0 +1,1275 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,longtable,tabularx,array}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=NavyBlue,urlcolor=NavyBlue]{hyperref}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\sloppy
+\setlength{\emergencystretch}{3em}
+\setlist{itemsep=0.15em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.15}
+
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize,breaklines=true,
+  columns=fullflexible,keepspaces=true,frame=single,rulecolor=\color{black!25},
+  backgroundcolor=\color{black!3},commentstyle=\color{ForestGreen},
+  keywordstyle=\color{NavyBlue}\bfseries,stringstyle=\color{BrickRed},
+  showstringspaces=false,xleftmargin=2pt,xrightmargin=2pt}
+
+\newtcolorbox{keybox}[1][]{colback=NavyBlue!5,colframe=NavyBlue!70,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+\newtcolorbox{warnbox}[1][]{colback=BrickRed!5,colframe=BrickRed!70,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+
+% Questions are numbered per section: Q3.4 = section 3, question 4.
+\newcounter{qnum}[section]
+\newcommand{\qa}[2]{\stepcounter{qnum}\par\noindent\textbf{Q\thesection.\theqnum\ #1}\par\noindent #2\par\medskip}
+\newcommand{\qahead}{\subsection*{Questions and answers}\addcontentsline{toc}{subsection}{Questions and answers}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Study Guide}
+\rhead{\small KYB-to-Graph Fraud Intelligence Engine}
+\cfoot{\thepage}
+
+\title{\textbf{Study Guide}\\[0.3em]
+\large Multimodal KYB-to-Graph Fraud Intelligence Engine\\
+\normalsize CS 725 Foundations of Machine Learning, IIT Bombay}
+\author{Ansh Panchal \and Shreepad Murthy \and Vipul Yadav \and Shubh Karman Singh}
+\date{Built from the experiment notebook, report, README, data description and final deck}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{keybox}[How this guide is organised]
+Each section explains one topic and ends with questions and answers on that topic. Sections 1--3 give
+the big picture: what the project is, how data flows from input to final outcome, and the dataset in
+detail. Sections 4--12 cover each technical topic in the order the work was done, with the relevant
+code. Section 13 lists limitations and inconsistencies across our artefacts. Section 14 is a
+numbers cheat sheet.
+
+``Cell~N'' refers to the cell's own \code{# Cell N} heading in \code{1st Lecture.ipynb}, not the Jupyter
+execution count. Stage~2 results (actor analysis and the heterogeneous GNN) come from the final deck.
+\end{keybox}
+
+\tableofcontents
+\newpage
+
+%==========================================================
+\section{Project overview}
+%==========================================================
+
+\subsection{The problem}
+Know Your Business (KYB) checks verify a business borrower: its legal form, registrations (GST, Udyam),
+owners, documents and credit history. Standard checks look at one application at a time. Collusive
+business-loan fraud is a group activity: a Direct Sales Agent (DSA), a field-verification agent, a CA
+auditor, a legal agent, an approver and a disbursement officer may work together across several
+applications. Each application can look reasonable on its own; the signal is in the relationships
+\emph{between} applications.
+
+\subsection{Research questions}
+\begin{itemize}
+  \item \textbf{Q1 Prediction:} is a new application likely to be fraudulent?
+  \item \textbf{Q2 Attribution:} which collusion network, and which actors, is it linked to?
+\end{itemize}
+
+\subsection{What we built}
+A pipeline on a synthetic benchmark of 10{,}000 business-loan applications (120 frauds, 1.2\%) with
+three analytical branches:
+\begin{itemize}
+  \item \textbf{4A Application-only:} Logistic Regression, Decision Tree, RBF SVM, XGBoost, CatBoost, FP-Growth on 14 pre-sanction attributes.
+  \item \textbf{4B Application graph:} applications as nodes, shared participant IDs as edges; graph-feature XGBoost and GraphSAGE.
+  \item \textbf{4C Actor level (Stage 2):} a bipartite application--actor graph; counting statistics and a heterogeneous GNN.
+\end{itemize}
+
+\subsection{Headline results}
+\begin{center}
+\begin{tabularx}{\linewidth}{Xr}
+\toprule
+Best application-only test PR-AUC (Logistic Regression) & 0.0185 \\
+Random-ranking PR-AUC (= fraud prevalence) & 0.012 \\
+Graph-feature XGBoost test PR-AUC & 0.6672 \\
+Strict GraphSAGE test PR-AUC / ROC-AUC / F1 & 0.7620 / 0.9292 / 0.8095 \\
+Strict GraphSAGE at its validation threshold & 17 of 24 frauds caught, 1 false alarm \\
+Heterogeneous GNN test PR-AUC (5 seeds) & $0.857 \pm 0.065$ \\
+Actor-risk counting lookup test PR-AUC & 0.918 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{The main lesson}
+Evaluation design mattered more than model choice. Our first models scored a perfect 1.0, then a first
+GraphSAGE scored 0.94, then graph features scored 0.88 on validation. Each time, an audit found a
+shortcut: label-generated features, test nodes present during training, or fraud-only identifiers.
+The final strict numbers are much lower but defensible. Even then, part of the remaining signal comes
+from how the generator assigned identifiers to fraud cases.
+
+\subsection{Intended use}
+A risk score, a collusion ring and the linked actors, for an analyst to review. It is not an automatic
+approve/reject engine, and a shared identifier is evidence for investigation, not proof against a person.
+
+\qahead
+\qa{What is the project in one sentence?}{We test whether links between loan applications through shared
+participants improve fraud-risk ranking beyond each application's own attributes, and show that on our
+synthetic benchmark they do, by a large margin.}
+
+\qa{Why is fraud detection here a relational problem?}{Collusion needs several insiders and intermediaries
+who reappear across applications. A row-wise model cannot see that two applications share a CA auditor
+unless that link is engineered into its inputs or modelled with a graph.}
+
+\qa{What are the two research questions?}{Q1: is this application fraudulent (prediction)? Q2: which ring and
+which actors is it linked to (attribution)?}
+
+\qa{What is the best model?}{Among learned application-level models, strict GraphSAGE (test PR-AUC 0.762). In
+Stage~2 the heterogeneous GNN averages 0.857. A simple per-actor counting lookup scores 0.918, because the
+generator reserved some IDs for fraud.}
+
+\qa{Is the system meant to approve or reject loans?}{No. It prioritises cases for human review. The scores are
+not calibrated real-world probabilities.}
+
+%==========================================================
+\section{End-to-end flow: input, intermediate steps, output, outcome}
+%==========================================================
+
+\subsection{Pipeline at a glance}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{p{3.3cm}XX}
+\toprule
+Step & What goes in & What comes out \\
+\midrule
+1. Generate data & Seeded generator (seed 42), label assignment first & ABT: 10{,}000 $\times$ 96 CSV \\
+2. Audit & ABT, generator source code & Lists of identifiers (12), post-disbursement (10), label-conditioned (49) columns \\
+3. Select features & Audit lists & 14 strict pre-sanction features \\
+4. Split & 10{,}000 rows, label & Fit 6{,}400 / validation 1{,}600 / test 2{,}000 (77/19/24 frauds) \\
+5. Preprocess & 14 raw features (fit rows) & Fitted transformer; 28-dim numeric vector per application \\
+6A. Tabular models & 28-dim vectors (CatBoost: raw 14) & One fraud score per application \\
+6B. Build graph & 9 allowed participant IDs of fit rows & Fit-only reference graph: 6{,}400 nodes, 87{,}891 edges \\
+6C. Graph features & Reference graph & 11 network features per application \\
+6D. Graph models & Features + edges & Scores from graph-feature XGBoost and GraphSAGE \\
+7. Select & Validation scores and labels & Checkpoint and one threshold per model \\
+8. Test once & Test scores, frozen thresholds & Metrics, bootstrap CIs, paired comparison \\
+9. Explain & Fitted models & SHAP importance, risk bins, exposure tables \\
+10. Stage 2 & Bipartite application--actor graph & Flagged actors, ring, HGNN score, ring assignment \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Inputs}
+\begin{itemize}
+  \item \textbf{Per application:} 14 pre-sanction attributes (7 categorical, 7 numeric) and up to 11 participant identifiers.
+  \item \textbf{Historical reference:} the fit applications, their identifiers and their fraud labels. Labels are used only to train and to compute actor statistics, never as an input feature.
+  \item \textbf{Not used as input:} post-disbursement behaviour, label-conditioned scores, pre-computed graph scores, sanctioned amount.
+\end{itemize}
+
+\subsection{Intermediate artefacts and their shapes}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Artefact & Shape / size \\
+\midrule
+Raw strict features \code{X_fit}, \code{X_val}, \code{X_test_benchmark} & (6{,}400, 14), (1{,}600, 14), (2{,}000, 14) \\
+Encoded features & (n, 28): 7 scaled numerics + 21 one-hot columns \\
+Bipartite graph (exploration) & 33{,}176 nodes (10{,}000 applications + 23{,}176 entities), 110{,}000 edges \\
+Full application graph (exploration, cap 30) & 10{,}000 nodes, 187{,}615 edges \\
+Fit-only reference graph, no mule/guarantor & 6{,}400 nodes, 87{,}891 edges \\
+GraphSAGE training \code{edge_index} & (2, 175{,}782): fit$\to$fit, both directions \\
+GraphSAGE validation inference \code{edge_index} & (2, 222{,}249): fit$\to$fit plus 46{,}467 fit$\to$validation \\
+GraphSAGE test inference \code{edge_index} & (2, 233{,}775) on 8{,}400 nodes (fit + test) \\
+Graph-feature XGBoost input & (n, 25): 14 application + 11 network features \\
+Node embedding (GraphSAGE hidden) & 32 dimensions per application \\
+Logit $\rightarrow$ sigmoid score & one number in (0, 1) per application \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Life of one new application (strict GraphSAGE)}
+\begin{enumerate}
+  \item \textbf{Arrives} with its 14 attributes and IDs such as \code{DSA_101}, \code{CA_3}, \code{APPR_2}. No label.
+  \item \textbf{Encode:} the preprocessor fitted on fit rows imputes, scales numerics and one-hot encodes categoricals, giving a 28-dim vector.
+  \item \textbf{Link:} for each of 9 allowed ID types, look up fit applications with the same ID. If that ID has at most 30 fit applications, add directed edges \emph{from} each of them \emph{to} the new node. The new node sends no messages and is never linked to other new applications. Mule-account and guarantor IDs are ignored.
+  \item \textbf{Layer 1:} the node combines its own vector with the mean of its fit neighbours' vectors (32-dim, ReLU, dropout off at inference).
+  \item \textbf{Layer 2:} repeats this, so it now reflects neighbours of neighbours (2 hops).
+  \item \textbf{Score:} a linear layer gives a logit; sigmoid turns it into a score.
+  \item \textbf{Decide:} if the score $\geq 0.963721$ (chosen on validation), the application is flagged.
+  \item \textbf{Context:} the analyst sees the score, the linked fit applications and which ID types created the links. In Stage~2, the HGNN adds a ring assignment and the risk statistics of each linked actor.
+\end{enumerate}
+
+\textbf{Example risk card (deck):} \code{APP_100025} (test). HGNN score $> 0.99$, attached to Ring A. Linked
+flagged actors (fit frauds / applications): CA\_3 21/21, OPS\_2 18/18, APPR\_2 13/13, COLL\_2 10/10,
+LVA\_3 7/7, DSA\_101 9/21, UW\_12 11/91.
+
+\subsection{Final output}
+\begin{itemize}
+  \item A fraud-risk score per application and a flag at the validation threshold.
+  \item A ranked review queue (for example, top 2\% = 40 applications of 2{,}000).
+  \item The linked applications and shared identifiers behind the score.
+  \item Stage~2: the collusion ring, its member actors, and per-actor risk (fraud/application counts, lift).
+\end{itemize}
+
+\subsection{Outcome on the held-out test set}
+\begin{itemize}
+  \item Strict GraphSAGE flagged 18 of 2{,}000 test applications: 17 were fraud, 1 was clean, 7 frauds were missed.
+  \item In a fixed top-40 review queue, GraphSAGE included 18 of the 24 frauds (45\% precision, 75\% recall) versus 16 for graph-feature XGBoost and at most 1 for any tabular model.
+  \item Flagged applications carried Rs.~4.08 crore of sanctioned exposure; the 17 caught frauds, Rs.~3.92 crore. This is exposure, not measured loss or savings.
+  \item Stage~2 placed 21 of 22 ring-type test frauds into the recovered ring, and 3 of 1{,}976 clean applications.
+\end{itemize}
+
+\qahead
+\qa{What exactly is the input to the final model?}{The 14 pre-sanction attributes of the application, encoded to
+28 numbers, and its participant IDs, which are used only to find links to historical fit applications. The fraud
+label is never an input.}
+
+\qa{What is the output?}{A score in (0, 1), a flag if it passes the validation-chosen threshold, and the linked
+applications and IDs that explain why. Stage~2 adds the ring and the linked actors.}
+
+\qa{Why do new applications only receive edges and never send them?}{To mimic deployment. At decision time the
+bank knows its past book, not other undecided applications. It also prevents validation or test applications
+from influencing each other or the training nodes.}
+
+\qa{Why does the threshold come from validation and not test?}{If we chose it on test, the reported test
+performance would be optimistically biased because the test labels would have influenced the model.}
+
+\qa{What would change for a real deployment?}{Point-in-time features, time-based validation, calibrated scores,
+monitoring for drift, governance and fairness review, and a much larger labelled history.}
+
+\qa{How would you explain a flag to an analyst?}{Show the score, the fit applications it is linked to, the ID
+types that link them (for example the same CA auditor), and, from Stage~2, the actors' fraud history such as
+``CA\_3: 21 of 21 past applications fraudulent''.}
+
+%==========================================================
+\section{The dataset in detail}
+%==========================================================
+
+\subsection{Source and generation}
+The data is synthetic, produced by our seeded generator (\code{data_generator.py}, seed 42). The notebook loads
+\code{business_loan_fraud_abt.csv}: an analytical base table (ABT) with one row per loan application.
+\begin{enumerate}
+  \item Create 9{,}880 clean and 120 fraud labels (1.2\%).
+  \item Split fraud into archetypes: 50 Collusive Ring, 40 Synthetic Shell, 30 Bust Out.
+  \item Shuffle labels and archetypes together.
+  \item Generate every feature, many of them \emph{conditioned on the label or archetype}, for example younger businesses, lower CIBIL and higher tampering scores for fraud.
+\end{enumerate}
+Step 4 is why so many columns leak the label (Section 3.5).
+
+\textbf{Business context (data description):} Indian MSME unsecured business loans, ticket size about
+Rs.~10 lakh to Rs.~1 crore; benchmark figures such as a 1.2\% application fraud rate, channel mix DSA 62\%,
+direct 26\%, branch 12\%; city tiers 52/32/16\%.
+
+\subsection{Shape and quality}
+\begin{itemize}
+  \item 10{,}000 rows, 96 columns; no missing values; no duplicate rows or application IDs.
+  \item Types: 32 integer, 31 float, 9 object among candidate features, plus IDs and labels.
+  \item Target \code{is_confirmed_fraud}: 0 = 9{,}880, 1 = 120.
+  \item \code{fraud_archetype}: Clean 9{,}880, Collusive\_Ring 50, Synthetic\_Shell 40, Bust\_Out 30.
+\end{itemize}
+
+\subsection{Fraud archetypes}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lrX}
+\toprule
+Archetype & Cases & Mechanism \\
+\midrule
+Collusive Ring & 50 (42\%) & DSA, field agent, underwriter and approver steer and fast-track applications, bypassing flags \\
+Synthetic Shell & 40 (33\%) & Fictitious entities, circular GST invoices, shared virtual addresses, fake CA audits \\
+Bust Out & 30 (25\%) & Builds clean credit, takes maximum exposure, drains funds within 24 hours \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Example of a repeated chain in the data: \code{DSA_102}, \code{UW_12}, \code{APPR_1}, \code{LVA_1},
+\code{OPS_1} appear together on three Collusive Ring applications.
+
+\subsection{Column groups (six pillars)}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Pillar & Example columns \\
+\midrule
+Entity demographics & \code{constitution_type}, \code{city_tier}, \code{industry_sector}, \code{registered_office_type}, \code{ubo_age}, \code{ubo_cibil_score}, \code{business_vintage_months}, \code{udyam_registration_flag} \\
+KYB / document authenticity & \code{gst_vs_bank_turnover_mismatch_pct}, \code{doc_visual_tampering_score}, \code{font_layout_inconsistency_score}, \code{bank_statement_pdf_producer}, \code{pan_aadhaar_seeding_status} \\
+Workflow telemetry & \code{approval_tat_minutes}, \code{underwriter_override_flag}, \code{off_peak_approval_flag}, \code{app_retry_edit_count}, \code{dsa_vintage_months}, \code{underwriter_tenure_months} \\
+Credit bureau & \code{cibil_cmr_rank}, \code{bureau_total_active_lines}, \code{dpd_30_plus_12m_count}, \code{max_dpd_ever}, \code{enquiry_velocity_30d} \\
+Pre-computed graph scores & \code{dsa_high_risk_cluster_pagerank}, \code{collusion_ring_density_index}, \code{shared_device_id_entity_count}, \code{gnn_embedding_dim_1} \\
+Post-disbursement & \code{disbursement_utilization_24h_pct}, \code{layering_hop_depth_24h}, \code{mule_account_age_days}, \code{first_emi_default_flag}, \code{fraud_escalation_delay_days} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Leakage audit: how 96 columns became 14}
+\textbf{Correlation screen (Cell 8).} 73 numeric columns ranked by correlation with the label:
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Feature & Clean mean & Fraud mean & Corr. \\
+\midrule
+\code{dsa_high_risk_cluster_pagerank} & 0.0010 & 0.0569 & 0.958 \\
+\code{trade_credit_delay_days} & 12.0 & 67.8 & 0.861 \\
+\code{doc_visual_tampering_score} & 0.048 & 0.611 & 0.720 \\
+\code{penny_drop_name_match_score} & 97.9 & 71.2 & $-0.718$ \\
+\code{gst_vs_bank_turnover_mismatch_pct} & 4.1 & 41.9 & 0.694 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Timing (Cells 9--11).} 10 post-disbursement columns describe what happens after the money is paid
+out, so they cannot be inputs to a pre-sanction decision.
+
+\textbf{Generator code (Cells 12--14, 23).} Searching the generator for lines that use the label masks
+(\code{is_f}, \code{is_collusive}, \code{is_synthetic}, \code{is_bustout}) gave \textbf{49 label-conditioned
+columns}, including CIBIL score, business vintage, all document-tampering scores, approval TAT, override
+flags and every pre-computed graph score.
+
+\textbf{Prediction-time check (Cells 25--26).} \code{sanctioned_amount_inr} may only be known after the
+sanction decision, so it was dropped from features (it is kept to measure exposure).
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lrX}
+\toprule
+Group & Count & Treatment \\
+\midrule
+Target and archetype & 2 & Label only \\
+Identifiers & 12 & Application ID + 11 participant IDs; used only for graphs \\
+Post-disbursement & 10 & Excluded \\
+Label-conditioned & 49 & Excluded \\
+Sanctioned amount & 1 & Excluded from features; used for exposure \\
+Strict pre-sanction features & 14 & Model inputs \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{The 14 strict features}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{XX}
+\toprule
+Categorical (7) & Numeric (7) \\
+\midrule
+\code{constitution_type} (Proprietorship / PVT\_Ltd / Partnership\_LLP) & \code{ubo_age} \\
+\code{city_tier} (Tier\_1 / Tier\_2 / Tier\_3\_4) & \code{udyam_registration_flag} (0/1) \\
+\code{industry_sector} & \code{dsa_vintage_months} \\
+\code{registered_office_type} & \code{underwriter_tenure_months} \\
+\code{bank_statement_pdf_producer} & \code{bureau_total_active_lines} \\
+\code{pan_aadhaar_seeding_status} & \code{dpd_30_plus_12m_count} \\
+\code{cibil_cmr_rank} (CMR bands) & \code{max_dpd_ever} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+After one-hot encoding these become 28 numbers. They were selected \emph{because} the generator does not tie
+them to the label, so weak tabular performance is the expected honest result.
+
+\subsection{Participant identifiers}
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Identifier & Unique IDs & Max apps per ID & Fraud rate, top-10 reused \\
+\midrule
+\code{approver_id} & 42 & 285 & 0.63\% \\
+\code{disbursement_ops_id} & 72 & 175 & 1.13\% \\
+\code{underwriter_id} & 90 & 140 & 2.02\% \\
+\code{collections_agent_id} & 113 & 115 & 0.74\% \\
+\code{lva_id} (legal agent) & 143 & 94 & 0.57\% \\
+\code{fv_agent_id} (field verification) & 190 & 74 & 5.72\% \\
+\code{ca_auditor_id} & 493 & 33 & 20.38\% \\
+\code{dsa_id} & 800 & 31 & 14.94\% \\
+\code{guarantor_id} & 1{,}899 & 26 & 54.55\% \\
+\code{primary_mule_account_id} & 9{,}384 & 28 & 88.89\% \\
+\code{borrower_entity_id} & 9{,}950 & 2 & -- \\
+\bottomrule
+\end{tabular}
+\end{center}
+\code{MULE_1}--\code{MULE_5} (21--28 applications each) and \code{GUAR_1}--\code{GUAR_4} (17--26) are reused far
+more than others of their type and are mostly fraud. Later audits showed small pools of CA, LVA, approver, ops
+and collections IDs are also reserved for fraud (Section 11). Columns such as device ID, IP address and bank
+account ID do not exist in the data.
+
+\subsection{Splits}
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Split & Rows & Frauds & Use \\
+\midrule
+Fit & 6{,}400 & 77 & Train models, build reference graph, fit preprocessing \\
+Validation & 1{,}600 & 19 & Choose checkpoint and threshold \\
+Test & 2{,}000 & 24 & Final evaluation only \\
+\bottomrule
+\end{tabular}
+\end{center}
+Created by two stratified 80/20 splits with \code{random_state=42} (Cells 16 and 54). Assertions check that the
+three sets are disjoint and labels are aligned.
+
+\qahead
+\qa{Why use synthetic data?}{Real KYB data and fraud labels are confidential and regulated. A generator gives
+control over prevalence and fraud mechanisms. The cost is that models may learn the generator's own rules.}
+
+\qa{How was the data generated?}{Labels and archetypes first, then features, many conditioned on the label or
+archetype, with seed 42 for reproducibility.}
+
+\qa{What is the target?}{\code{is_confirmed_fraud}, binary. The archetype is used for analysis only.}
+
+\qa{Why is the fraud rate 1.2\%?}{It follows the benchmark in our data description (120 of 10{,}000). It makes
+the task heavily imbalanced, which drives metric and class-weighting choices.}
+
+\qa{Why not use all 96 columns?}{Our first run did and every model scored 1.0. 49 columns are generated from the
+label, 10 are only known after disbursement, 12 are IDs and 2 are labels. Using them would leak the answer.}
+
+\qa{How did you decide a column was leaky?}{Three checks: correlation with the label, timing (is it known before
+sanction?), and reading the generator code for label-conditioned generation. The last is decisive.}
+
+\qa{Why was \code{sanctioned_amount_inr} removed?}{The loan amount may be set at or after the sanction decision,
+so it is not reliably available when we want to predict. We kept it to estimate exposure.}
+
+\qa{Are the IDs used as features?}{No. They are only used to build edges between applications. Raw ID strings
+as features would let a model memorise specific actors.}
+
+\qa{What do the mule and guarantor IDs show?}{A few IDs (MULE\_1--5, GUAR\_1--4) are reused many times and are
+almost always fraud. That pattern is too clean to be realistic and was treated as a generator shortcut.}
+
+\qa{Why stratified splits?}{With only 120 frauds, a random split could leave very few in one split. Stratifying
+keeps 1.2\% in each.}
+
+\qa{Why only 19 validation frauds, and is that a problem?}{It follows from the 64/16/20 split of 120 frauds. Yes,
+thresholds chosen on 19 positives are unstable, so we also report bootstrap intervals.}
+
+%==========================================================
+\section{Preprocessing}
+%==========================================================
+\begin{itemize}
+  \item Numeric: median imputation $\rightarrow$ \code{StandardScaler} (zero mean, unit variance).
+  \item Categorical: most-frequent imputation $\rightarrow$ one-hot encoding with \code{handle_unknown="ignore"}.
+  \item Wrapped in a \code{ColumnTransformer} inside a \code{Pipeline} and fitted on fit rows only.
+  \item Each model gets a fresh preprocessor (\code{make_fresh_preprocessor}, Cell 59) so no fitted state is shared.
+  \item CatBoost receives the raw 14 columns and handles categoricals natively.
+\end{itemize}
+\begin{lstlisting}
+numeric_pipeline = Pipeline([("imputer", SimpleImputer(strategy="median")),
+                             ("scaler", StandardScaler())])
+categorical_pipeline = Pipeline([("imputer", SimpleImputer(strategy="most_frequent")),
+                                 ("onehot", OneHotEncoder(handle_unknown="ignore"))])
+preprocessor = ColumnTransformer([("num", numeric_pipeline, numeric_features),
+                                  ("cat", categorical_pipeline, categorical_features)])
+X_fit_enc = preprocessor.fit_transform(X_fit)   # learns medians, means, categories
+X_val_enc = preprocessor.transform(X_val)       # reuses them; no refitting
+\end{lstlisting}
+
+\qahead
+\qa{Why fit the preprocessor on fit data only?}{Means, standard deviations and category lists computed on
+validation or test would leak their information into training.}
+
+\qa{Why impute if there are no missing values?}{Robustness: new applications may have gaps. It costs nothing here.}
+
+\qa{Why scale numerics?}{Logistic Regression, SVM and GraphSAGE are sensitive to feature scale; trees are not,
+but sharing one pipeline keeps inputs identical across models.}
+
+\qa{What does \code{handle_unknown="ignore"} do?}{A category unseen during fitting becomes all zeros instead of
+raising an error.}
+
+\qa{Why does the encoded vector have 28 dimensions?}{7 scaled numerics plus 21 one-hot columns from the 7
+categoricals.}
+
+%==========================================================
+\section{Evaluation protocol}
+%==========================================================
+
+\subsection{Metrics}
+With 1.2\% fraud, predicting ``clean'' for everyone gives 98.8\% accuracy, so accuracy is not a headline.
+\begin{itemize}
+  \item \textbf{PR-AUC (average precision)}, primary. A random ranker scores the prevalence, 0.012.
+  \item \textbf{ROC-AUC}: probability a random fraud outranks a random clean application.
+  \item \textbf{Precision, recall, F1, TP, FP, FN, alerts} at a chosen threshold. Alerts measure analyst workload.
+\end{itemize}
+
+\subsection{Threshold selection}
+For each model, sweep every distinct validation score as a candidate threshold, keep the one with maximum
+validation F1, break ties by fewer alerts, freeze it, and apply it once to test.
+\begin{lstlisting}
+thresholds = np.unique(val_probs)
+thresholds = np.append(thresholds, np.nextafter(val_probs.max(), np.inf))  # "flag nobody"
+best = None
+for t in thresholds:
+    pred = (val_probs >= t).astype(int)
+    f1 = f1_score(y_val, pred, zero_division=0)
+    alerts = int(pred.sum())
+    if best is None or f1 > best["f1"] or (np.isclose(f1, best["f1"]) and alerts < best["alerts"]):
+        best = {"threshold": t, "f1": f1, "alerts": alerts}
+\end{lstlisting}
+Final thresholds: LR 0.594, Decision Tree 0.142, RBF SVM 0.016, application XGBoost 0.549, CatBoost 0.560,
+graph-feature XGBoost 0.878, corrected FP-Growth 0.033, strict GraphSAGE 0.964.
+
+\subsection{Uncertainty}
+\begin{itemize}
+  \item \textbf{Bootstrap CIs (Cell 90):} 1{,}000 stratified resamples of the test set (each keeps 24 frauds and 1{,}976 clean), thresholds fixed, 95\% percentile interval.
+  \item \textbf{Paired bootstrap (Cell 91):} 2{,}000 resamples scored by both models; the interval of the difference tells whether one model is better.
+\end{itemize}
+\begin{lstlisting}
+pos_idx, neg_idx = np.where(y_test == 1)[0], np.where(y_test == 0)[0]
+for b in range(1000):
+    idx = np.concatenate([rng.choice(pos_idx, len(pos_idx), replace=True),
+                          rng.choice(neg_idx, len(neg_idx), replace=True)])
+    scores.append(average_precision_score(y_test[idx], probs[idx]))
+ci_low, ci_high = np.percentile(scores, [2.5, 97.5])
+\end{lstlisting}
+
+\qahead
+\qa{Why PR-AUC rather than accuracy or ROC-AUC?}{Accuracy rewards predicting ``clean''. ROC-AUC uses false
+positive \emph{rate}, which stays small even with hundreds of false alarms among 1{,}976 negatives. PR-AUC uses
+precision, which drops directly with false alarms, and its random baseline (0.012) makes lift easy to read.}
+
+\qa{What does a PR-AUC of 0.0185 mean?}{About 1.5 times better than random ranking. Practically useless.}
+
+\qa{Why maximise F1 for the threshold?}{It balances precision and recall in one number. A bank could instead
+fix alert capacity; we also report a top-40 queue for that reason.}
+
+\qa{Why break ties by fewer alerts?}{Same F1 with fewer alerts means less analyst work.}
+
+\qa{Why stratified bootstrap?}{A plain resample could contain very few frauds and make PR-AUC meaningless. Keeping
+24 frauds per resample matches the test design.}
+
+\qa{What does a paired bootstrap add?}{Both models are scored on the same resamples, so the shared randomness
+cancels and we can test the difference directly rather than compare two overlapping intervals.}
+
+\qa{Why not k-fold cross-validation?}{The graph is built from fit data and new nodes attach to it, which is
+cleaner with fixed splits. With 120 frauds we also wanted one untouched test estimate. Grouped or temporal
+cross-validation is future work.}
+
+%==========================================================
+\section{Application-only (tabular) models}
+%==========================================================
+
+\subsection{Naive first pass (before the audit)}
+All 82 non-ID columns, 80/20 split, threshold 0.5: Logistic Regression, Decision Tree (depth 6), Random Forest
+(100 trees), Histogram Gradient Boosting. \textbf{Every model scored 1.0 on every metric.} Random Forest's top
+features were the pre-computed PageRank score, GST filing regularity, trade-credit delay, mule-account age and
+GST--bank mismatch. This triggered the leakage audit.
+
+\subsection{Early baselines on the strict features (Cells 18--27, 80/20 split, threshold 0.5)}
+\begin{center}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & PR-AUC & ROC-AUC & Recall & F1 & TP & FP \\
+\midrule
+LR, 15 features & 0.0172 & 0.6257 & 0.667 & 0.037 & 16 & 827 \\
+Decision Tree (depth 4), 15 features & 0.0116 & 0.4330 & 0.625 & 0.022 & 15 & 1{,}343 \\
+LR, 14 strict features & 0.0205 & 0.6472 & 0.625 & 0.034 & 15 & 834 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Benchmark on fit/validation/test (Cells 54--61, 89)}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Model & Settings \\
+\midrule
+Logistic Regression & L2, \code{class_weight="balanced"}, \code{max_iter=3000} \\
+Decision Tree & \code{max_depth=5}, \code{min_samples_leaf=20}, balanced \\
+RBF SVM & RBF kernel, balanced, \code{probability=True} \\
+XGBoost & 300 trees, depth 3, lr 0.03, subsample 0.8, colsample 0.8, \code{scale_pos_weight} = 6{,}323/77 = 82.1 \\
+CatBoost & 500 iterations, depth 5, lr 0.03, \code{auto_class_weights="Balanced"}, native categoricals \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & Val PR-AUC & Test PR-AUC & Test ROC-AUC & F1 & TP & FP & Train ROC-AUC \\
+\midrule
+Logistic Regression & 0.0166 & 0.0185 & 0.6233 & 0.0166 & 3 & 335 & 0.637 \\
+CatBoost & 0.0177 & 0.0161 & 0.5225 & 0.0000 & 0 & 25 & 1.000 \\
+XGBoost & 0.0181 & 0.0144 & 0.4903 & 0.0271 & 3 & 194 & 0.977 \\
+Decision Tree & 0.0115 & 0.0118 & 0.4586 & 0.0220 & 17 & 1{,}504 & 0.742 \\
+RBF SVM & 0.0126 & 0.0094 & 0.3697 & 0.0175 & 3 & 315 & see below \\
+\bottomrule
+\end{tabular}
+\end{center}
+A revised XGBoost (200 trees, depth 4) gave validation PR-AUC 0.0170 and was not adopted.
+
+\textbf{Findings.}
+\begin{itemize}
+  \item All are within about 1.5$\times$ of random. The strict features carry almost no signal by construction.
+  \item Boosted models memorise the fit data (train ROC-AUC $\approx$ 1.0) and collapse on test: overfitting to noise.
+  \item CatBoost's validation threshold rested on 1 true positive of 19; on test it caught none.
+  \item RBF SVM: its Platt-scaled probabilities were inverted (train ROC-AUC 0.003). The decision function was correct (train 0.997). With decision scores: test ROC-AUC 0.630, PR-AUC 0.024, F1 0.087 (Cell 127). The report and deck tables use the original probability scores.
+  \item SHAP for application-only XGBoost spreads importance across \code{ubo_age}, \code{dsa_vintage_months}, \code{underwriter_tenure_months} (about 14\% each), consistent with fitting noise.
+\end{itemize}
+
+\qahead
+\qa{Why did the first models score 1.0?}{Leakage. Features were generated from the label or observed after
+disbursement. A perfect fraud model is a warning sign.}
+
+\qa{Why are the strict tabular models near random?}{The 14 features were chosen because the generator does not
+condition them on the label. There is little to learn, so models either predict noise or overfit.}
+
+\qa{How does \code{class_weight="balanced"} work?}{Each class is weighted by $n/(2 n_c)$; a fraud counts about 41
+times more than a clean case in the loss. This pushes the model to flag more applications.}
+
+\qa{What is \code{scale_pos_weight} in XGBoost?}{It multiplies the gradient of positive examples; set to
+negatives/positives ($\approx$82) to offset imbalance.}
+
+\qa{Why does the Decision Tree have high recall but terrible PR-AUC?}{Its low threshold (0.142) flags 1{,}521 of
+2{,}000 applications. High recall comes from flagging nearly everyone.}
+
+\qa{Why did CatBoost get zero F1?}{With 19 validation frauds, the F1-optimal threshold captured one case that did not
+generalise. On test it raised 25 alerts, all clean.}
+
+\qa{What went wrong with the SVM?}{\code{probability=True} fits Platt scaling with internal cross-validation. With 77
+positives and an overfitted RBF boundary, the fitted sigmoid flipped direction, so higher ``probability'' meant
+less fraud. The raw decision function was correct.}
+
+\qa{Why keep these models if they fail?}{They are the baseline. Showing they fail on strict features is what
+proves the graph adds signal.}
+
+\qa{Why do XGBoost and CatBoost overfit so much?}{Hundreds of trees with balanced weights can isolate each of the 77
+fit frauds using noise patterns. Train ROC-AUC near 1.0 against test near 0.5 is the classic overfitting signature.}
+
+%==========================================================
+\section{FP-Growth association rules}
+%==========================================================
+
+\subsection{Method}
+\begin{enumerate}
+  \item Turn each application into a transaction of items, e.g.\ \code{city_tier=Tier_1}, \code{ubo_age=Q2}. Numerics are binned into quartiles learned on fit data.
+  \item Mine frequent itemsets on fit transactions with FP-Growth.
+  \item Add the fraud label as an item and keep rules \{items\} $\Rightarrow$ fraud.
+  \item Screen: antecedent covers $\geq 10$ fit applications, lift $\geq 1.10$, confidence $\geq 0.012$.
+  \item Score an application as the maximum confidence of the rules it matches; choose a threshold on validation.
+\end{enumerate}
+
+\subsection{Original run and its defect}
+Min support 0.01, 41 items, 33{,}653 frequent itemsets; 91 fraud rules; 34 after screening; best rule confidence
+1.7\%, lift 1.42. Validation PR-AUC 0.0121, F1 0.026, 1{,}137 alerts; test PR-AUC 0.0144, F1 0.0254.
+
+The pipeline audit (Cell 108) found that quartile binning collapsed \code{udyam_registration_flag} (2 values) and
+\code{max_dpd_ever} (5 values) into a single item each, so they carried no information.
+
+\subsection{Corrected run (Cells 94--99)}
+Features with $\leq 8$ distinct values keep exact values. Min support 0.001: 97{,}333 feature itemsets, 412{,}219
+labelled itemsets, 2{,}773 fraud rules, 1{,}747 after screening. Validation threshold 0.0331. Test: PR-AUC 0.0136,
+ROC-AUC 0.5544, precision 1.8\%, recall 50\%, F1 0.0350, 12 TP, 649 FP, 661 alerts.
+
+Rule-confidence scores create heavy ties: 97\% of test applications share a score with others (largest tie 96),
+so tie-aware risk bins were built.
+
+\qahead
+\qa{What are support, confidence and lift?}{For $A \Rightarrow B$: support $= P(A \cup B)$, confidence $= P(B\mid A)$,
+lift $= P(B\mid A)/P(B)$. Lift $>1$ means $A$ raises the fraud rate above baseline.}
+
+\qa{How does FP-Growth differ from Apriori?}{It compresses transactions into an FP-tree and mines patterns
+recursively without generating candidate itemsets, so it is faster on dense data.}
+
+\qa{Why include an unsupervised method?}{As an interpretable baseline: rules are readable by analysts. It also
+shows that frequent patterns in attributes alone do not separate fraud here.}
+
+\qa{What was the bug and how did you find it?}{A read-only pipeline audit counted distinct encoded items per
+feature and found two features mapped to one item. Fixed by keeping exact values for low-cardinality features.}
+
+\qa{Did the fix improve results?}{F1 rose from 0.025 to 0.035 and alerts fell, but PR-AUC stayed about 0.014. It
+improved correctness, not usefulness.}
+
+\qa{Why are there so many score ties?}{The score is a rule confidence, and many applications match the same best
+rule, so they receive the same value. Ranking within a tie is arbitrary.}
+
+\qa{Is the corrected FP-Growth result independent?}{No. It was re-evaluated on the same test set after the bug was
+found. It is an audit-driven correction, not a fresh confirmation.}
+
+%==========================================================
+\section{Graph construction and network analysis}
+%==========================================================
+
+\subsection{Bipartite graph (Cell 36)}
+Applications connect to their 11 participants: 33{,}176 nodes (10{,}000 applications + 23{,}176 entities),
+110{,}000 edges, one component. Every application has degree 11; 4{,}323 entities (18.7\%) are shared.
+
+\subsection{Application graph with a degree cap (Cell 39)}
+Two applications are joined if they share an entity. Entities with more than 30 applications are skipped.
+\begin{lstlisting}
+MAX_ENTITY_DEGREE = 30
+for col in entity_columns:
+    for entity_value, rows in df.groupby(col).indices.items():
+        if len(rows) < 2 or len(rows) > MAX_ENTITY_DEGREE:
+            continue                       # unique IDs and hubs add no edges
+        for a, b in combinations(rows, 2):
+            G_app.add_edge(a, b)           # edge attribute records the ID type
+\end{lstlisting}
+Result: 187{,}615 edges. Edges by type: CA auditor 96{,}554, DSA 62{,}293, guarantor 26{,}369, mule 1{,}513, LVA 319,
+approver 308, ops 181, borrower 50, collections 28, FV agent 0, underwriter 0.
+
+\begin{keybox}[Why the cap matters]
+Approvers handle up to 285 applications. Without the cap, approvers alone would create 1.24 million pairs of
+routine links. With the cap, all FV agents and underwriters and most approvers, ops, LVAs and collections agents
+drop out. The few that survive are the small ID pools, which Stage~2 showed are reserved for fraud.
+\end{keybox}
+
+\subsection{Communities (Cells 70--71)}
+Louvain on the full graph: 91 communities, modularity 0.5334. On the graph without mule links: 89 communities,
+modularity 0.5352 (the reported figure). 26 of 89 communities contain fit fraud. Communities are found without
+labels and are candidates for inspection, not confirmed rings.
+
+\subsection{Network features}
+Degree, average neighbour degree, clustering coefficient, community ID and size, and one
+\code{neighbors_via_<type>} count per ID type.
+
+\textbf{Bug found (Cells 72--73).} All \code{neighbors_via_*} counts were zero because the code read edge attribute
+\code{shared_entity_types} while that graph stored \code{entity_types}. After the fix: on average 12.5 DSA neighbours,
+19.3 CA-auditor neighbours, 5.4 guarantor neighbours.
+
+\subsection{From transductive to fit-only graphs (Cells 74--84)}
+\begin{enumerate}
+  \item \textbf{All-node features (Cells 74--79):} computed on a graph of all 10{,}000 applications, so validation and test nodes influenced each other. Not used for final results.
+  \item \textbf{Fit-only reference graph (Cell 80):} built from fit rows only (98{,}627 edges). Validation and test applications get features from their links to fit applications only. Validation PR-AUC: application-only XGBoost 0.0181 versus 0.8763 with fit-only graph features.
+  \item \textbf{Identifier audit (Cell 83):} \code{GUAR_1}--\code{GUAR_4} covered 51 fit frauds; all their fit applications were fraud.
+  \item \textbf{Strict graph (Cell 84):} rebuilt without mule and guarantor relations: 87{,}891 edges. Graph-feature XGBoost validation PR-AUC fell from 0.8781 to 0.4521.
+\end{enumerate}
+
+\qahead
+\qa{What is a node and what is an edge in your graph?}{A node is a loan application. An undirected edge means the two
+applications share an allowed participant ID (same DSA, CA auditor, etc.).}
+
+\qa{Why project the bipartite graph to an application graph?}{The prediction target is per application, and
+GraphSAGE on a homogeneous graph is simplest. The cost is losing actor identity, which Stage~2 restores.}
+
+\qa{Why cap entity degree at 30?}{Hubs connect almost everything and reflect routine workflow, not collusion. The cap
+also keeps the graph sparse enough to compute.}
+
+\qa{What is modularity and what does 0.535 mean?}{$Q$ compares edges inside communities with the number expected at
+random for the same degrees. Values above about 0.3 indicate clear structure; 0.535 is strong.}
+
+\qa{Why not use community ID as a final feature?}{Communities computed on all nodes leak structure across splits, and
+a model could memorise ``fraud communities''. The strict model uses only fit-only features without community ID.}
+
+\qa{What does ``fit-only reference graph'' mean?}{The graph contains only training applications. New applications are
+scored by their links into it and are never linked to each other.}
+
+\qa{Why remove guarantor and mule links?}{Their IDs were almost purely fraud, which looks like a generator artefact
+rather than realistic behaviour. Removing them shows how much the models depended on that shortcut.}
+
+\qa{How did you catch the neighbour-count bug?}{The summary table showed every \code{neighbors_via_*} column was exactly
+zero. Inspecting edge attributes revealed the key mismatch.}
+
+%==========================================================
+\section{Graph-feature XGBoost and SHAP}
+%==========================================================
+\textbf{Inputs (25):} 14 application features + 11 fit-only network features: degree, average neighbour degree,
+clustering coefficient, and neighbour counts via borrower, DSA, FV agent, CA auditor, LVA, approver, ops and
+collections (no guarantor, no mule; underwriter dropped as constant).
+
+\textbf{Model:} the same XGBoost settings as the tabular benchmark. Validation threshold 0.878.
+
+\textbf{Test:} PR-AUC 0.6672, ROC-AUC 0.8924, precision 0.933, recall 0.583, F1 0.718, 14 TP, 1 FP, 10 FN,
+15 alerts. Train ROC-AUC 0.998.
+
+\textbf{SHAP (TreeExplainer, probability scale, fit-data background):}
+\begin{center}
+\small
+\begin{tabular}{lr}
+\toprule
+Feature & Share of mean $|$SHAP$|$ \\
+\midrule
+\code{average_neighbor_degree} & 23.96\% \\
+\code{neighbors_via_fv_agent_id} & 13.95\% \\
+\code{neighbors_via_ca_auditor_id} & 8.54\% \\
+\code{network_degree} & 7.35\% \\
+\code{clustering_coefficient} & 5.93\% \\
+Top five (all network) & 59.7\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+One-hot columns are summed back to their original feature before ranking.
+
+\qahead
+\qa{Why include graph-feature XGBoost alongside GraphSAGE?}{It tests whether hand-made graph statistics are enough.
+If GraphSAGE beats it, learning from full neighbourhood features adds value.}
+
+\qa{Why are FV-agent neighbour counts important when FV agents add no edges in the full graph?}{In the fit-only graph,
+some FV agents have at most 30 fit applications and so pass the cap, creating edges and a usable count.}
+
+\qa{What does average neighbour degree capture?}{Whether an application is attached to applications that are
+themselves highly connected, for example a dense cluster built around shared intermediaries.}
+
+\qa{What is SHAP?}{Shapley values assign each feature its average marginal contribution to a prediction over all
+feature orderings. Mean absolute SHAP gives global importance. It explains the model, not causation.}
+
+\qa{Why sum one-hot SHAP values?}{One categorical feature becomes several columns; summing gives the feature's total
+contribution so it can be compared with numeric features.}
+
+%==========================================================
+\section{GraphSAGE}
+%==========================================================
+
+\subsection{Architecture (Cell 42)}
+\begin{lstlisting}
+class GraphSAGEFraudDetector(nn.Module):
+    def __init__(self, input_dim, hidden_dim=32, dropout=0.3):
+        super().__init__()
+        self.conv1 = SAGEConv(input_dim, hidden_dim)    # 28 -> 32, mean aggregation
+        self.conv2 = SAGEConv(hidden_dim, hidden_dim)   # 32 -> 32
+        self.classifier = nn.Linear(hidden_dim, 1)      # one logit per application
+        self.dropout = dropout
+
+    def forward(self, x, edge_index):
+        x = F.dropout(F.relu(self.conv1(x, edge_index)), p=self.dropout, training=self.training)
+        x = F.dropout(F.relu(self.conv2(x, edge_index)), p=self.dropout, training=self.training)
+        return self.classifier(x).squeeze(-1)
+\end{lstlisting}
+Layer update with mean aggregation:
+\[
+h_v^{(k+1)} = \sigma\!\left(W_s^{(k)} h_v^{(k)} + W_n^{(k)} \frac{1}{|N(v)|}\sum_{u \in N(v)} h_u^{(k)}\right).
+\]
+Parameters: conv1 $28\cdot32 + 28\cdot32 + 32 = 1{,}824$; conv2 $32\cdot32 + 32\cdot32 + 32 = 2{,}080$;
+linear $33$; total 3{,}937.
+
+\subsection{First run: transductive (Cells 41--49)}
+All 10{,}000 nodes and 375{,}230 directed edges in one graph; loss only on training nodes; early stopping on training
+loss; threshold 0.5. Test PR-AUC 0.9445, 22 TP, 12 FP. Without mule edges and trained 100{,}000 epochs: PR-AUC 0.9185,
+F1 0.957, 0 FP. Not used as final results because test nodes were in the graph during training, there was no
+validation selection, and mule/guarantor shortcuts were present.
+
+\subsection{Strict graph (Cell 85)}
+\begin{lstlisting}
+gnn_relationship_columns = ["borrower_entity_id", "dsa_id", "fv_agent_id", "ca_auditor_id",
+    "lva_id", "underwriter_id", "approver_id", "disbursement_ops_id", "collections_agent_id"]
+for entity_key, fit_members in fit_entity_rows.items():
+    if len(fit_members) > MAX_ENTITY_FIT_DEGREE:      # cap computed on fit rows only
+        continue
+    fit_positions = [gnn_fit_position[r] for r in fit_members]
+    for u, v in combinations(fit_positions, 2):          # fit <-> fit, both directions
+        gnn_fit_directed_edges.add((u, v)); gnn_fit_directed_edges.add((v, u))
+    for val_row in val_entity_rows.get(entity_key, []):  # fit -> validation only
+        for fit_pos in fit_positions:
+            gnn_val_incoming_edges.add((fit_pos, gnn_val_position[val_row]))
+
+assert all(src < n_gnn_fit for src, dst in gnn_val_incoming_edges)  # val never sends
+\end{lstlisting}
+Training graph: 175{,}782 directed edges on 6{,}400 fit nodes. Validation inference graph adds 46{,}467 incoming edges;
+all 1{,}600 validation nodes have a fit neighbour.
+
+\subsection{Training with validation checkpointing (Cell 87)}
+\begin{lstlisting}
+loss_function = torch.nn.BCEWithLogitsLoss(pos_weight=torch.tensor([neg / pos]))  # ~82
+optimizer = torch.optim.Adam(model.parameters(), lr=0.005, weight_decay=1e-4)
+for epoch in range(1, 1001):
+    model.train(); optimizer.zero_grad()
+    loss = loss_function(model(gnn_fit_features, gnn_fit_edge_index), gnn_fit_labels.float())
+    loss.backward(); optimizer.step()
+
+    model.eval()
+    with torch.no_grad():
+        logits = model(gnn_all_features, gnn_inference_edge_index)
+        val_probs = torch.sigmoid(logits[n_gnn_fit:]).numpy()
+    val_pr = average_precision_score(y_val, val_probs)
+    if val_pr > best_val_pr + 1e-4:
+        best_val_pr, best_state, wait = val_pr, copy.deepcopy(model.state_dict()), 0
+    else:
+        wait += 1
+    if wait >= 60:          # patience
+        break
+model.load_state_dict(best_state)
+\end{lstlisting}
+Training is full-batch: every epoch processes the whole fit graph at once.
+
+\textbf{Progress:} validation PR-AUC 0.015 (epoch 1) $\rightarrow$ 0.37 (50) $\rightarrow$ 0.46 (200) $\rightarrow$
+0.59 (350) $\rightarrow$ best \textbf{0.6204 at epoch 357}; stopped at 417. Validation threshold 0.9637: 11 TP,
+3 FP, F1 0.667. (A first strict run stopping on training loss at 200 epochs gave validation PR-AUC 0.459.)
+
+\textbf{Test:} PR-AUC 0.7620, ROC-AUC 0.9292, precision 0.944, recall 0.708, F1 0.8095, 17 TP, 1 FP, 7 FN.
+Train ROC-AUC 1.000.
+
+\qahead
+\qa{Why GraphSAGE and not GCN?}{GraphSAGE is inductive: it learns an aggregation function, so it can score new nodes
+not seen in training. A standard GCN is usually applied transductively to a fixed graph.}
+
+\qa{Walk through the forward pass.}{Layer 1 combines each node's 28 features with the mean of its neighbours' features
+into 32 numbers, then ReLU and dropout. Layer 2 repeats on those 32-dim vectors, giving 2-hop information. A linear
+layer outputs one logit.}
+
+\qa{Why two layers?}{Two hops reach applications that share an intermediary with a neighbour. More layers risk
+over-smoothing, where all node representations become similar.}
+
+\qa{Why \code{BCEWithLogitsLoss} with \code{pos_weight}?}{It combines sigmoid and binary cross-entropy in a numerically
+stable way. \code{pos_weight} $\approx 82$ makes each fraud count as much as 82 clean cases.}
+
+\qa{Why select the checkpoint by validation PR-AUC instead of training loss?}{Training loss keeps falling as the model
+memorises. Validation PR-AUC measures ranking on unseen nodes, which is what we care about. It raised validation
+PR-AUC from 0.46 to 0.62.}
+
+\qa{What do patience 60 and the minimum improvement of $10^{-4}$ do?}{Training stops after 60 epochs without a validation
+improvement of at least $10^{-4}$; the best weights are restored.}
+
+\qa{Why does the code call \code{model.eval()} for validation?}{It turns dropout off so validation scores are
+deterministic and use the full network.}
+
+\qa{Why was the 0.94 GraphSAGE not reported?}{It was transductive (test nodes in the graph during training), had no
+validation selection, used a fixed threshold, and included mule and guarantor shortcuts.}
+
+\qa{How is a test application scored?}{Fit and test nodes are stacked (8{,}400 nodes). Edges are fit$\to$fit and
+fit$\to$test only (233{,}775). One forward pass gives the test logits, then the frozen threshold is applied.}
+
+\qa{What does the assertion \code{src < n_gnn_fit} check?}{That every edge into a validation node starts at a fit node,
+so validation nodes never pass messages.}
+
+\qa{Why is the threshold so high (0.964)?}{Scores are not calibrated. The class weight pushes many scores up, so the
+F1-optimal cut sits high. Only 18 test applications exceed it.}
+
+\qa{How many parameters does it have, and why so few?}{3{,}937. The input is small (28) and the hidden size is 32; most
+of the power comes from the graph structure, not model size.}
+
+%==========================================================
+\section{Final results and diagnostics}
+%==========================================================
+
+\subsection{Held-out test comparison}
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Model & PR-AUC & ROC-AUC & Prec. & Recall & F1 & TP & FP & FN & Alerts \\
+\midrule
+GraphSAGE (strict) & \textbf{0.7620} & \textbf{0.9292} & \textbf{0.9444} & 0.7083 & \textbf{0.8095} & 17 & 1 & 7 & 18 \\
+Graph-feature XGBoost (strict) & 0.6672 & 0.8924 & 0.9333 & 0.5833 & 0.7179 & 14 & 1 & 10 & 15 \\
+Logistic Regression & 0.0185 & 0.6233 & 0.0089 & 0.1250 & 0.0166 & 3 & 335 & 21 & 338 \\
+CatBoost & 0.0161 & 0.5225 & 0.0000 & 0.0000 & 0.0000 & 0 & 25 & 24 & 25 \\
+XGBoost (application only) & 0.0144 & 0.4903 & 0.0152 & 0.1250 & 0.0271 & 3 & 194 & 21 & 197 \\
+FP-Growth (corrected) & 0.0136 & 0.5544 & 0.0182 & 0.5000 & 0.0350 & 12 & 649 & 12 & 661 \\
+Decision Tree & 0.0118 & 0.4586 & 0.0112 & 0.7083 & 0.0220 & 17 & 1{,}504 & 7 & 1{,}521 \\
+RBF SVM (probability scores) & 0.0094 & 0.3697 & 0.0094 & 0.1250 & 0.0175 & 3 & 315 & 21 & 318 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Uncertainty}
+\begin{center}
+\small
+\begin{tabular}{lrr}
+\toprule
+95\% bootstrap interval & GraphSAGE & Graph-feature XGBoost \\
+\midrule
+PR-AUC & 0.599--0.916 & 0.475--0.841 \\
+ROC-AUC & 0.860--0.991 & 0.803--0.972 \\
+Precision & 0.833--1.000 & 0.809--1.000 \\
+Recall & 0.541--0.875 & 0.375--0.751 \\
+F1 & 0.667--0.933 & 0.529--0.857 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Paired (GraphSAGE minus graph XGBoost): PR-AUC $+0.0948$ [0.0070, 0.2035]; ROC-AUC $+0.0369$ [0.0004, 0.0850];
+F1 $+0.0916$ [$-0.0500$, 0.2538]. Ranking advantage supported narrowly; F1 advantage not established.
+
+\subsection{Overfitting check (train vs test ROC-AUC)}
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Model & Train & Test & Gap \\
+\midrule
+GraphSAGE & 1.000 & 0.929 & 0.071 \\
+Graph-feature XGBoost & 0.998 & 0.892 & 0.106 \\
+Logistic Regression & 0.637 & 0.623 & 0.014 \\
+CatBoost & 1.000 & 0.523 & 0.477 \\
+XGBoost (application only) & 0.977 & 0.490 & 0.487 \\
+Decision Tree & 0.742 & 0.459 & 0.284 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Pipeline audit (Cell 108)}
+36 read-only checks: 34 PASS, 2 REVIEW (the FP-Growth item collapse). Checks covered split disjointness, label
+alignment, no label-conditioned features, no mule/guarantor edges in strict graphs, and recomputed thresholds and
+confusion matrices for every saved model.
+
+\subsection{Business view (Cell 128)}
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Model & Top-40 queue frauds & Queue precision & Recall \\
+\midrule
+GraphSAGE & 18 & 45\% & 75\% \\
+Graph-feature XGBoost & 16 & 40\% & 67\% \\
+LR / SVM / CatBoost & 1 each & 2.5\% & 4\% \\
+XGBoost (app only) & 0 & 0\% & 0\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+GraphSAGE's 18 flagged applications carry Rs.~4.08 crore sanctioned exposure; the 17 caught frauds Rs.~3.92 crore.
+
+\qahead
+\qa{Which model wins and by how much?}{Strict GraphSAGE: test PR-AUC 0.762 against 0.667 for graph-feature XGBoost and
+at most 0.019 for tabular models, about 40 times the best tabular result.}
+
+\qa{Is the GraphSAGE advantage over graph XGBoost real?}{For ranking, narrowly: both PR-AUC and ROC-AUC difference
+intervals just exclude zero. For F1, the interval includes zero.}
+
+\qa{Do the graph models overfit?}{Somewhat (train ROC-AUC $\approx$ 1.0), but they keep strong test ranking. The
+boosted tabular models are the clear overfitting cases.}
+
+\qa{How should we read the exposure numbers?}{As the sanctioned amount on flagged loans, not as losses prevented.
+Fraud severity and recovery are unknown.}
+
+\qa{Why report a top-40 queue?}{Banks often have fixed analyst capacity. Top-K evaluation answers ``if we can review 2\%
+of applications, how many frauds do we find?'' independently of the threshold.}
+
+\qa{What did the pipeline audit find?}{Everything passed except the FP-Growth encoding collapse, which we then fixed
+and reported separately.}
+
+%==========================================================
+\section{Stage 2: actor-level analysis and the heterogeneous GNN}
+%==========================================================
+\begin{warnbox}[Provenance]
+These results are from the final deck, not \code{1st Lecture.ipynb}. The deck states the 96-column CSV was
+unavailable for this stage, so identifiers and labels were reconstructed from the seeded generator code (matching
+the notebook exactly); other columns were not regenerated.
+\end{warnbox}
+
+\subsection{Why actors}
+The application graph turns actors into edges and loses their identity. The bipartite application--actor graph
+(10{,}000 applications, 23{,}176 actors, 110{,}000 edges) keeps actors as nodes, so we can ask which DSA, CA or
+approver links fraudulent applications. Analysis levels: actor, cohort (pairs/triples of actors) and network (ring).
+
+\subsection{Counting statistics}
+Fit data only: 6{,}400 applications, 77 frauds, $p_0 = 0.0120$. For an actor with $n$ fit applications, $k$ fraud:
+\[
+r = \frac{k + m\,p_0}{n + m}\ (m = 10), \qquad \text{lift} = r/p_0, \qquad \text{share} = k/77.
+\]
+Flag if a one-sided binomial tail test survives Benjamini--Hochberg FDR $q < 0.05$, with $n \geq 3$.
+\begin{center}
+\small
+\begin{tabular}{llrrr}
+\toprule
+Actor & Role & Fraud / apps & Risk $r$ & Lift \\
+\midrule
+\code{CA_3} & CA auditor & 21/21 & 0.681 & 56.6$\times$ \\
+\code{MULE_1} & Mule account & 20/20 & 0.671 & 55.7$\times$ \\
+\code{OPS_2} & Disbursement ops & 18/18 & 0.647 & 53.8$\times$ \\
+\code{APPR_1} & Approver & 15/15 & 0.605 & 50.3$\times$ \\
+\code{LVA_1} & Legal agent & 11/11 & 0.530 & 44.0$\times$ \\
+\code{DSA_101} & DSA & 9/21 & 0.294 & 24.5$\times$ \\
+\code{UW_12} & Underwriter & 11/91 & 0.110 & 9.2$\times$ \\
+\code{APPR_41} & Approver & 0/177 & 0.0006 & 0.05$\times$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+31 of 16{,}273 actors flagged; 440 significant cohorts (430 entirely fraud); 10 cohorts riskier than their riskiest member.
+
+\subsection{The ring}
+Flagged actors joined if they share at least two fit applications: one component, 31 actors, 342 edges, density 0.74,
+10 roles. Without guarantor and mule links: 22 actors, 188 edges. All 31 belong to generator-reserved fraud pools.
+
+\subsection{Heterogeneous GNN}
+\begin{itemize}
+  \item 10 node types (application + 9 actor roles), 18 relation types (each role and its reverse), each with its own \code{SAGEConv} weights.
+  \item Application input: 6 pre-sanction attributes + its actor links. Actor input: learned 16-dim embedding + log degree.
+  \item Two layers, hidden 32, dropout 0.3, class-weighted loss, checkpoint by validation PR-AUC; mule and guarantor relations excluded.
+  \item Inductive: a new application only receives messages and is scored in one forward pass.
+  \item Ring discovery: cluster fit embeddings; fraud-dominated clusters are rings; assign new applications to the nearest ring centroid.
+\end{itemize}
+
+\subsection{Results}
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Method (strict, test) & PR-AUC & ROC-AUC & F1 \\
+\midrule
+Actor-risk counting lookup & 0.918 & 0.937 & 0.957 \\
+Heterogeneous GNN (5 seeds) & $0.857 \pm 0.065$ & 0.950 & 0.823 \\
+GraphSAGE & 0.762 & 0.929 & 0.810 \\
+Graph-feature XGBoost & 0.667 & 0.892 & 0.718 \\
+\bottomrule
+\end{tabular}
+\end{center}
+By archetype: Collusive Ring 15/15, Synthetic Shell 1--7 of 7 (seed-dependent), Bust Out 0/2 (linked only by mule
+accounts). Ring members: 13/13 fraud-only IDs, 0 false members, stable for $k = 8$--20 clusters. Attachment of test
+applications: 21 of 22 ring-type frauds, 3 of 1{,}976 clean.
+
+\textbf{Hidden-label test.} Fit labels of the 22 applications linked to \code{CA_1} or \code{LVA_2} were hidden. Counting
+cannot flag either actor. The HGNN still placed 9 of 22 in ring clusters, recovered \code{LVA_2} but not \code{CA_1},
+caught 5 of 9 linked test frauds, test PR-AUC 0.802 (single seed).
+
+\textbf{Generator identifier audit.} \code{CA_1}--3, \code{LVA_1}--3, \code{APPR_1}--2, \code{OPS_1}--2,
+\code{COLL_1}--3 are assigned only to fraud and touch 51 of 77 fit frauds. They survive the degree cap because they are
+small. Without these five roles, counting PR-AUC drops from 0.918 to 0.289.
+
+\qahead
+\qa{Why move from applications to actors?}{To answer Q2: who links the applications. Projection to an application graph
+hides which actor created each edge.}
+
+\qa{Explain the smoothed risk formula.}{It adds $m = 10$ pseudo-applications at the base rate, shrinking small-sample
+actors toward 1.2\%. Example: CA\_3, $(21 + 0.12)/31 = 0.681$.}
+
+\qa{Why Benjamini--Hochberg?}{We test 16{,}273 actors. Without correction, many would pass by chance. BH controls the
+expected share of false discoveries among flagged actors.}
+
+\qa{What does ``heterogeneous'' mean here?}{Several node and relation types, each relation with its own weights, so a
+CA link and an approver link are treated differently.}
+
+\qa{Why does counting beat both GNNs?}{The generator reserved small ID pools for fraud; counting fraud per actor finds
+them directly. Without those roles counting falls to 0.289.}
+
+\qa{What does the HGNN do that counting cannot?}{Score an application linked to actors with no labelled history, by
+propagating risk through co-actors. The hidden-label test shows this partially (LVA\_2 recovered).}
+
+\qa{Why are Bust Out frauds missed?}{The two test cases connect to the ring only through mule accounts, which are
+excluded in the strict setting.}
+
+\qa{How is a new application assigned to a ring?}{Its HGNN embedding is compared with ring centroids from clustered fit
+embeddings and assigned to the nearest.}
+
+%==========================================================
+\section{Theory refresher}
+%==========================================================
+\begin{itemize}
+  \item \textbf{Logistic Regression:} $P(y{=}1\mid x) = \sigma(w^\top x + b)$; cross-entropy with L2 penalty; linear boundary.
+  \item \textbf{Decision Tree:} greedy splits minimising Gini impurity $1 - \sum_c p_c^2$; depth and leaf-size limits control overfitting.
+  \item \textbf{RBF SVM:} max-margin classifier with $K(x,x') = \exp(-\gamma \|x-x'\|^2)$; outputs a signed distance; Platt scaling maps it to a probability.
+  \item \textbf{Gradient boosting:} $F_m = F_{m-1} + \eta h_m$, each tree fitted to the loss gradient. XGBoost adds second-order steps and leaf-weight regularisation; CatBoost uses ordered boosting and ordered target statistics for categoricals.
+  \item \textbf{Louvain:} greedily moves nodes to increase modularity $Q = \frac{1}{2m}\sum_{ij}(A_{ij} - \frac{k_ik_j}{2m})\delta(c_i,c_j)$, then aggregates and repeats.
+  \item \textbf{Clustering coefficient:} fraction of a node's neighbour pairs that are connected.
+  \item \textbf{Transductive vs inductive:} transductive trains with all nodes present; inductive learns a function applied to unseen nodes.
+  \item \textbf{SHAP:} Shapley-value feature attributions; TreeExplainer is exact for tree ensembles.
+  \item \textbf{Bootstrap:} resample with replacement; percentiles of the metric give a confidence interval.
+  \item \textbf{BH FDR:} sort $p$-values; reject the largest $i$ with $p_{(i)} \leq iq/m$ and all smaller.
+\end{itemize}
+
+\qahead
+\qa{Difference between precision and recall?}{Precision: of flagged applications, the share that are fraud. Recall: of
+frauds, the share flagged.}
+
+\qa{What is over-smoothing in GNNs?}{With many layers, repeated averaging makes node representations similar and hurts
+classification.}
+
+\qa{What is data leakage?}{Information in training inputs that would not be available at prediction time, or that
+encodes the label, producing over-optimistic results.}
+
+\qa{Why is ROC-AUC optimistic under imbalance?}{False positive rate divides by a large number of negatives, so many false
+alarms still give a small FPR.}
+
+%==========================================================
+\section{Limitations, inconsistencies and future work}
+%==========================================================
+
+\subsection{Limitations}
+\begin{itemize}
+  \item Synthetic data with generator-planted identifier patterns; performance may not transfer to real lending.
+  \item Only 24 test frauds; wide intervals.
+  \item The test set informed audit decisions (FP-Growth fix, SVM fix); a fresh holdout is needed.
+  \item No temporal evaluation; no OCR, image forensics or transaction graph.
+  \item The application graph uses shared IDs, not money flows.
+\end{itemize}
+
+\subsection{Inconsistencies to know about}
+\begin{enumerate}
+  \item SVM: tables use probability scores (PR-AUC 0.0094, ROC-AUC 0.370); the notebook later found these inverted and the decision-score version gives 0.024 / 0.630.
+  \item Communities: 91 (modularity 0.5334) on the full graph; 89 (0.5352) without mule links. Reports use 89.
+  \item Threshold tie-break: early cells used higher precision; later cells and the report use fewer alerts.
+  \item Dataset width: notebook CSV 96 columns; data description 80 variables; the supplied generator produces 80 columns.
+  \item Borrower IDs: description says 100\% unique; data has 9{,}950 unique (50 repeated).
+  \item Stage~2 results are not in the notebook.
+  \item The strict exclusions (mule, guarantor) do not remove the fraud-reserved CA, LVA, approver, ops and collections pools.
+\end{enumerate}
+
+\subsection{Future work (deck)}
+Actor-disjoint evaluation; retrain GNNs without fraud-only roles; reproducibility, sensitivity and leakage audits;
+HGNN explainers; then a governed industry pathway (an IDFC FIRST Bank discussion is planned, not a confirmed partnership).
+
+\qahead
+\qa{What is the biggest weakness?}{The generator plants fraud-only identifiers, so graph models partly rediscover the
+generator's ring. Counting beating the GNNs shows this.}
+
+\qa{What is actor-disjoint evaluation and why is it needed?}{Hold out entire actors so test applications only link to actors
+never seen in training. It tests whether models learn behaviour rather than memorising specific IDs.}
+
+\qa{Why is the absence of temporal evaluation a problem?}{Fraud tactics change and new actors appear. A random split can
+let the model see ``future'' patterns. A time-based split measures performance as it would be in deployment.}
+
+\qa{If you had real data, what would you do first?}{Rebuild features as of the decision date, repeat the leakage audits,
+use time- and group-aware splits, and calibrate alert volumes with investigators.}
+
+\qa{What would you do differently?}{Run the generator audit before any modelling, define the fit-only graph protocol from
+the start, and keep a second untouched holdout for confirmation after audit-driven fixes.}
+
+%==========================================================
+\section{Numbers cheat sheet}
+%==========================================================
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{Xr}
+\toprule
+\multicolumn{2}{l}{\textbf{Data}} \\
+Rows / columns / frauds & 10{,}000 / 96 / 120 \\
+Archetypes & 50 / 40 / 30 \\
+Fit / val / test (frauds) & 6{,}400 (77) / 1{,}600 (19) / 2{,}000 (24) \\
+Removed: post-disbursement / label-conditioned & 10 / 49 \\
+Strict features / encoded dims & 14 / 28 \\
+\midrule
+\multicolumn{2}{l}{\textbf{Graphs}} \\
+Bipartite & 33{,}176 nodes, 110{,}000 edges \\
+Application graph (cap 30) & 187{,}615 edges \\
+Fit-only, no mule & 98{,}627 edges \\
+Fit-only, no mule or guarantor & 87{,}891 edges (175{,}782 directed) \\
+Louvain (no mule) & 89 communities, $Q = 0.5352$ \\
+\midrule
+\multicolumn{2}{l}{\textbf{Validation milestones}} \\
+App-only vs + fit-only graph features (XGBoost) & 0.0181 vs 0.8763 \\
+Graph XGBoost with vs without guarantor & 0.8781 vs 0.4521 \\
+Strict GraphSAGE best epoch / val PR-AUC & 357 / 0.6204 \\
+\midrule
+\multicolumn{2}{l}{\textbf{Test}} \\
+GraphSAGE PR / ROC / F1 & 0.7620 / 0.9292 / 0.8095 \\
+GraphSAGE TP / FP / FN & 17 / 1 / 7 \\
+Graph XGBoost PR / ROC / F1 & 0.6672 / 0.8924 / 0.7179 \\
+Best tabular PR-AUC (LR) & 0.0185 \\
+Corrected FP-Growth PR / F1 / FP & 0.0136 / 0.0350 / 649 \\
+GraphSAGE PR-AUC 95\% CI & 0.599--0.916 \\
+Top-40 queue: GraphSAGE / graph XGBoost & 18 / 16 frauds \\
+Exposure flagged / caught & Rs.~4.08 cr / Rs.~3.92 cr \\
+\midrule
+\multicolumn{2}{l}{\textbf{Stage 2}} \\
+Actors flagged & 31 of 16{,}273 \\
+Ring & 31 actors, 342 edges, density 0.74 \\
+Counting / HGNN / GraphSAGE PR-AUC & 0.918 / 0.857 / 0.762 \\
+Counting without fraud-only roles & 0.289 \\
+\midrule
+\multicolumn{2}{l}{\textbf{Hyperparameters}} \\
+GraphSAGE & 28--32--32--1, mean, dropout 0.3, Adam 0.005, wd $10^{-4}$, patience 60 \\
+XGBoost & 300 trees, depth 3, lr 0.03, subsample/colsample 0.8 \\
+CatBoost & 500 iters, depth 5, lr 0.03, balanced \\
+Class weight & $\approx 82$ \\
+Entity degree cap & 30 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{References}
+\begin{itemize}
+  \item T.~Chen and C.~Guestrin. XGBoost: A scalable tree boosting system. KDD, 2016.
+  \item W.~L.~Hamilton, R.~Ying and J.~Leskovec. Inductive representation learning on large graphs. NeurIPS, 2017.
+  \item J.~Han, J.~Pei and Y.~Yin. Mining frequent patterns without candidate generation. SIGMOD Record, 2000.
+  \item D.~Cheng et al. Graph neural networks for financial fraud detection: a review. Frontiers of Computer Science, 2025.
+\end{itemize}
+
+\end{document}

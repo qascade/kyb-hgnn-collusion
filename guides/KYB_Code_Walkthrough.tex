@@ -1,0 +1,984 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=NavyBlue,urlcolor=NavyBlue]{hyperref}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\sloppy
+\setlength{\emergencystretch}{3em}
+\setlist{itemsep=0.15em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.15}
+
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize,breaklines=true,
+  columns=fullflexible,keepspaces=true,frame=single,rulecolor=\color{black!25},
+  backgroundcolor=\color{black!3},commentstyle=\color{ForestGreen},
+  keywordstyle=\color{NavyBlue}\bfseries,stringstyle=\color{BrickRed},
+  showstringspaces=false,xleftmargin=2pt,xrightmargin=2pt}
+
+\newtcolorbox{keybox}[1][]{colback=NavyBlue!5,colframe=NavyBlue!70,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+\newtcolorbox{warnbox}[1][]{colback=BrickRed!5,colframe=BrickRed!70,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+\newtcolorbox{outbox}[1][]{colback=ForestGreen!5,colframe=ForestGreen!60,
+  fonttitle=\bfseries,title=#1,breakable,boxrule=0.6pt,arc=2pt}
+
+\newcounter{qnum}[section]
+\newcommand{\qa}[2]{\stepcounter{qnum}\par\noindent\textbf{Q\thesection.\theqnum\ #1}\par\noindent #2\par\medskip}
+\newcommand{\qahead}{\subsection*{Questions on this code}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Code Walkthrough}
+\rhead{\small KYB-to-Graph Fraud Intelligence Engine}
+\cfoot{\thepage}
+
+\title{\textbf{Code Walkthrough}\\[0.3em]
+\large Multimodal KYB-to-Graph Fraud Intelligence Engine\\
+\normalsize Notebook: \texttt{1st Lecture.ipynb}}
+\author{Ansh Panchal \and Shreepad Murthy \and Vipul Yadav \and Shubh Karman Singh}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{keybox}[How to read this guide]
+The guide follows the notebook from top to bottom. For each block of cells it gives: what the code does,
+the key lines (abridged; \code{# ...} marks omitted code, and print/display lines are dropped), what it
+produced, and questions you may be asked about it.
+
+Cells are referenced by their own \code{# Cell N} heading. The cells before \code{#START} are the naive first
+attempt. A few cells near the end have no \code{# Cell N} heading; they are described by what they do
+(``SVM score-direction fix'', ``SHAP'').
+\end{keybox}
+
+\tableofcontents
+\newpage
+
+%==========================================================
+\section{Map of the notebook}
+%==========================================================
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Cells & Stage \\
+\midrule
+Before \code{#START} & Naive first attempt on all columns (all models score 1.0) \\
+1--4 & Setup, load data, schema check, fraud and archetype counts \\
+5--14 & Identifier audit, participant reuse, correlation screen, timing audit, generator audit \\
+15--27 & Baseline features, 80/20 split, preprocessing, Logistic Regression and Decision Tree, label-conditioned list, strict 14 features \\
+28--35 & Install and verify NetworkX, PyTorch, PyTorch Geometric \\
+36--40 & Bipartite graph, application graph with degree cap, alignment checks \\
+41--50 & First (transductive) GraphSAGE, mule ablation, long training runs \\
+51--61 & Fit/validation split, five tabular benchmarks, validation thresholds, XGBoost variant \\
+62--69 & Original FP-Growth \\
+70--79 & Louvain communities, network features, edge-attribute bug fix, network-feature benchmarks and ablations \\
+80--84 & Fit-only reference graph, ablations, guarantor audit, strict graph variants \\
+85--87 & Strict inductive GraphSAGE with validation checkpointing \\
+88--93 & Test feature preparation, final test, bootstrap, paired bootstrap, report tables and charts \\
+Pipeline audit & Read-only checks of all saved outputs (34 pass, 2 review) \\
+94--99 & Corrected FP-Growth \\
+100--107 & CatBoost diagnosis, financial fields, train vs test metrics, risk bins, tie audit, ROC curves \\
+Untitled cells & SVM score-direction fix, business-impact tables, model inventory, SHAP for both XGBoost models, final ROC table \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Key variables you will see everywhere}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Variable & Meaning \\
+\midrule
+\code{df} & Full dataset, 10{,}000 $\times$ 96 \\
+\code{RANDOM_STATE} & 42, used for every split and model seed \\
+\code{pre_sanction_features} & The 14 strict input features \\
+\code{X_train}, \code{X_test}, \code{y_train}, \code{y_test} & First 80/20 split (8{,}000 / 2{,}000) \\
+\code{train_indices}, \code{test_indices} & Row labels of that split; reused to keep the same test set \\
+\code{X_fit}, \code{X_val}, \code{y_fit}, \code{y_val} & Development set split again (6{,}400 / 1{,}600) \\
+\code{X_test_benchmark} & The 2{,}000 test rows, 14 features \\
+\code{G_app}, \code{G_app_no_mule} & Application graphs on all 10{,}000 rows (exploration) \\
+\code{X_fit_ref_no_guar}, \code{X_val_ref_no_guar}, \code{X_test_ref_no_guar} & 25-column strict graph-feature matrices \\
+\code{gnn_fit_features}, \code{gnn_fit_edge_index} & GraphSAGE training tensors \\
+\code{gnn_inference_edge_index}, \code{gnn_fit_test_edge_index} & Edges for validation and test scoring \\
+\code{gnn_strict_tuned} & The final strict GraphSAGE model \\
+\code{final_model_outputs} & Dict: model name $\rightarrow$ validation scores, test scores, threshold \\
+\code{y_test_final} & Test labels, read only in the final evaluation \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%==========================================================
+\section{The naive first attempt (cells before \texttt{\#START})}
+%==========================================================
+\begin{lstlisting}
+id_cols = ['loan_application_id', 'borrower_entity_id', 'dsa_id', ...]   # 12 ID columns
+X = df.drop(columns=[target_col, archetype_col] + id_cols)                 # 82 columns left
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.20, random_state=42, stratify=y)
+models = {
+    "Logistic Regression (L2)": LogisticRegression(class_weight='balanced', max_iter=1000),
+    "Decision Tree": DecisionTreeClassifier(class_weight='balanced', max_depth=6),
+    "Random Forest": RandomForestClassifier(n_estimators=100, class_weight='balanced'),
+    "Hist Gradient Boosting": HistGradientBoostingClassifier(class_weight='balanced')}
+for name, model in models.items():
+    model.fit(X_train_proc, y_train)
+    y_proba = model.predict_proba(X_test_proc)[:, 1]
+    y_pred = (y_proba >= 0.5).astype(int)
+    # ... PR-AUC, ROC-AUC, F1, precision, recall
+\end{lstlisting}
+\begin{outbox}[Output]
+Every model: PR-AUC, ROC-AUC, F1, precision and recall all equal 1.0. Random Forest top features:
+\code{dsa_high_risk_cluster_pagerank} (0.123), \code{gst_filing_regularity_score}, \code{trade_credit_delay_days},
+\code{mule_account_age_days}, \code{gst_vs_bank_turnover_mismatch_pct}.
+\end{outbox}
+This code only removed ID strings. Every label-generated and post-disbursement column stayed in. Note that this
+early PR-AUC uses \code{auc(recall, precision)} (trapezoid); later cells use \code{average_precision_score}.
+
+\qahead
+\qa{Why did this code give perfect scores?}{The 82 columns included features the generator computed from the
+label (e.g.\ a PageRank score with 0.958 correlation) and post-disbursement outcomes. The model read the answer.}
+
+\qa{What is the difference between \code{auc(recall, precision)} and \code{average_precision_score}?}{The first
+integrates the PR curve with the trapezoid rule, which can be optimistic. Average precision is a step-wise sum of
+precision at each recall increase and is the standard estimator.}
+
+%==========================================================
+\section{Setup, loading and audits (Cells 1--14)}
+%==========================================================
+\subsection{Setup and loading (Cells 1--4)}
+\begin{lstlisting}
+RANDOM_STATE = 42
+np.random.seed(RANDOM_STATE)
+DATA_PATH = PROJECT_DIR / "business_loan_fraud_abt.csv"
+df = pd.read_csv(DATA_PATH)
+
+schema_audit = pd.DataFrame({
+    "column": df.columns, "data_type": df.dtypes.astype(str).values,
+    "missing_count": df.isna().sum().values,
+    "unique_values": df.nunique(dropna=True).values})
+print("Duplicate-row count:", df.duplicated().sum())
+\end{lstlisting}
+\begin{outbox}[Output]
+10{,}000 rows, 96 columns, no missing values, no duplicates. Labels 9{,}880 / 120; archetypes Collusive\_Ring 50,
+Synthetic\_Shell 40, Bust\_Out 30.
+\end{outbox}
+
+\subsection{Participant reuse (Cells 5--7)}
+\begin{lstlisting}
+for col in participant_cols:
+    grouped = df.groupby(col).agg(applications=("is_confirmed_fraud", "size"),
+                                  fraud_cases=("is_confirmed_fraud", "sum"))
+    repeated = grouped[grouped["applications"] > 1]
+    top_ids = repeated.nlargest(10, "applications").index
+    top_applications = df[df[col].isin(top_ids)]
+    # fraud rate among applications of the 10 most reused IDs
+\end{lstlisting}
+\begin{outbox}[Output]
+Approvers: 42 IDs, up to 285 applications each. Top-10 reused mule accounts: 88.9\% fraud; guarantors 54.6\%;
+CA auditors 20.4\%; DSAs 14.9\%; overall 1.2\%.
+\end{outbox}
+
+\subsection{Correlation and timing audit (Cells 8--11)}
+\begin{lstlisting}
+for col in numeric_cols:
+    fraud_mean = temp.loc[temp[target_col] == 1, col].mean()
+    clean_mean = temp.loc[temp[target_col] == 0, col].mean()
+    corr = temp[col].corr(temp[target_col])          # point-biserial correlation
+leakage_audit = pd.DataFrame(leakage_rows).sort_values("absolute_correlation", ascending=False)
+
+post_disbursement_features = ["disbursement_utilization_24h_pct", "layering_hop_depth_24h",
+    "mule_account_age_days", "first_emi_default_flag", "fraud_escalation_delay_days", ...]
+excluded_cols = set(label_related_cols + identifier_cols + post_cols_present)
+candidate_features = [c for c in df.columns if c not in excluded_cols]   # 72 left
+\end{lstlisting}
+
+\subsection{Generator audit (Cells 12--14)}
+\begin{lstlisting}
+generator_lines = GENERATOR_PATH.read_text(encoding="utf-8").splitlines()
+for i, line in enumerate(generator_lines):
+    if re.search(r"\bis_f\b|\bis_clean\b|\bis_collusive\b|\bis_synthetic\b|\bis_bustout\b",
+                 line, re.IGNORECASE):
+        # print the line with one line of context either side
+\end{lstlisting}
+Reading these lines shows which columns are generated differently for fraud and clean rows. The resulting list
+of 49 label-conditioned columns is typed out in Cell 23.
+
+\qahead
+\qa{Why read the generator instead of trusting correlation?}{Correlation flags strong associations but misses
+weaker label-conditioned columns and cannot tell leakage from real signal. The generator shows exactly which
+columns depend on the label.}
+
+\qa{What does \code{df.groupby(col).agg(...)} compute here?}{For each participant ID: number of applications and
+number of frauds. Their ratio is the participant's fraud rate.}
+
+\qa{Why exclude ID columns from the correlation screen?}{IDs are strings; correlation is meaningless. They are
+analysed separately as relationships.}
+
+%==========================================================
+\section{Strict features and first baselines (Cells 15--27)}
+%==========================================================
+\subsection{Feature selection and split (Cells 15--16, 25--26)}
+\begin{lstlisting}
+baseline_features = ["constitution_type", "city_tier", "industry_sector", "registered_office_type",
+    "ubo_age", "udyam_registration_flag", "bank_statement_pdf_producer",
+    "pan_aadhaar_seeding_status", "dsa_vintage_months", "underwriter_tenure_months",
+    "bureau_total_active_lines", "dpd_30_plus_12m_count", "max_dpd_ever",
+    "cibil_cmr_rank", "sanctioned_amount_inr"]
+X = df[baseline_features].copy()
+y = df["is_confirmed_fraud"].astype(int).copy()
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.20, random_state=RANDOM_STATE, stratify=y)
+
+pre_sanction_features = [c for c in baseline_features if c != "sanctioned_amount_inr"]  # 14
+\end{lstlisting}
+
+\subsection{Preprocessing (Cell 17)}
+\begin{lstlisting}
+categorical_features = X_train.select_dtypes(include=["object", "category", "bool"]).columns.tolist()
+numerical_features = [c for c in X_train.columns if c not in categorical_features]
+numeric_transformer = Pipeline([("imputer", SimpleImputer(strategy="median")),
+                                ("scaler", StandardScaler())])
+categorical_transformer = Pipeline([("imputer", SimpleImputer(strategy="most_frequent")),
+                                    ("onehot", OneHotEncoder(handle_unknown="ignore"))])
+preprocessor = ColumnTransformer([("num", numeric_transformer, numerical_features),
+                                  ("cat", categorical_transformer, categorical_features)])
+\end{lstlisting}
+\code{select_dtypes} decides which columns are categorical. \code{cibil_cmr_rank} is a string (e.g.\
+\code{CMR_4_6}), so it is one-hot encoded. \code{udyam_registration_flag} is an integer, so it is scaled.
+
+\subsection{Logistic Regression and Decision Tree (Cells 18--22, 27)}
+\begin{lstlisting}
+baseline_model = Pipeline([("preprocessor", preprocessor),
+    ("classifier", LogisticRegression(class_weight="balanced", max_iter=2000,
+                                      random_state=RANDOM_STATE))])
+baseline_model.fit(X_train, y_train)
+y_prob = baseline_model.predict_proba(X_test)[:, 1]
+y_pred = baseline_model.predict(X_test)            # default threshold 0.5
+average_precision_score(y_test, y_prob)            # PR-AUC
+confusion_matrix(y_test, y_pred, labels=[0, 1])    # [[TN, FP], [FN, TP]]
+
+tree_model = Pipeline([("preprocessor", preprocessor),
+    ("classifier", DecisionTreeClassifier(class_weight="balanced", max_depth=4,
+                                          min_samples_leaf=20, random_state=RANDOM_STATE))])
+\end{lstlisting}
+\begin{outbox}[Output]
+LR (15 features): PR-AUC 0.0172, ROC-AUC 0.6257, TP 16, FP 827. Decision Tree: PR-AUC 0.0116, ROC-AUC 0.433,
+1{,}358 alerts. Strict LR (14 features): PR-AUC 0.0205, ROC-AUC 0.6472.
+\end{outbox}
+
+\qahead
+\qa{Why put the preprocessor inside a \code{Pipeline}?}{\code{fit} then fits the scaler and encoder on training
+rows only, and \code{predict} reuses them on test rows. This prevents preprocessing leakage and keeps the steps
+together.}
+
+\qa{What does \code{stratify=y} do?}{Keeps the 1.2\% fraud rate in both splits (96 and 24 frauds).}
+
+\qa{What is the order of \code{confusion_matrix(..., labels=[0,1])}?}{Rows are true labels, columns predictions:
+\code{[[TN, FP], [FN, TP]]}. \code{.ravel()} gives \code{tn, fp, fn, tp}.}
+
+\qa{Why is the same preprocessor object reused for both models here, and why was that changed later?}{Each
+\code{Pipeline.fit} refits it, so results are correct, but sharing one object is fragile. From Cell 59 every model
+gets its own fresh preprocessor.}
+
+%==========================================================
+\section{Graph construction (Cells 28--40)}
+%==========================================================
+Cells 28--35 install and test NetworkX, PyTorch (CPU) and PyTorch Geometric, including a tiny \code{SAGEConv}
+forward pass (3 nodes, 4 features $\rightarrow$ 8).
+
+\subsection{Bipartite graph (Cell 36)}
+\begin{lstlisting}
+G = nx.Graph()
+for row in df[[application_col] + entity_columns].itertuples(index=False, name=None):
+    app_node = f"APP::{row[0]}"
+    G.add_node(app_node, node_type="application")
+    for col, entity_id in zip(entity_columns, row[1:]):
+        entity_node = f"{col}::{entity_id}"           # prefix keeps types apart
+        G.add_node(entity_node, node_type=col)
+        G.add_edge(app_node, entity_node, relation=col)
+\end{lstlisting}
+Prefixing node names with the column (\code{dsa_id::DSA_101}) prevents two different roles with the same ID
+string from merging. Output: 33{,}176 nodes, 110{,}000 edges.
+
+\subsection{Application graph with degree cap (Cell 39)}
+\begin{lstlisting}
+MAX_ENTITY_DEGREE = 30
+G_app = nx.Graph()
+G_app.add_nodes_from(range(len(app_ids)))          # node = row position 0..9999
+for col in entity_columns:
+    groups = df.groupby(col, dropna=True).indices  # entity value -> array of row positions
+    for entity_value, row_indices in groups.items():
+        if len(row_indices) < 2 or len(row_indices) > MAX_ENTITY_DEGREE:
+            continue
+        for i in range(len(row_indices)):
+            for j in range(i + 1, len(row_indices)):
+                a, b = int(row_indices[i]), int(row_indices[j])
+                if not G_app.has_edge(a, b):
+                    G_app.add_edge(a, b, shared_entity_types={col})
+                else:
+                    G_app[a][b]["shared_entity_types"].add(col)
+\end{lstlisting}
+\begin{outbox}[Output]
+10{,}000 nodes, 187{,}615 edges, one component. FV-agent and underwriter edges: 0 (every ID exceeds 30).
+\end{outbox}
+Cell 40 asserts that graph node $i$ is row $i$ of \code{df} and that train and test indices are disjoint.
+
+\qahead
+\qa{Why does an edge store a set of entity types?}{Two applications may share more than one participant. The set
+records every shared type on a single edge, which later gives per-type neighbour counts.}
+
+\qa{What does \code{groupby(col).indices} return?}{A dict from each entity value to the array of row positions
+with that value, which is exactly the list of applications to connect.}
+
+\qa{Why is the double loop acceptable for performance?}{Groups are capped at 30, so each contributes at most
+$30 \times 29/2 = 435$ pairs.}
+
+%==========================================================
+\section{First GraphSAGE, transductive (Cells 41--50)}
+%==========================================================
+\subsection{Tensors (Cell 41)}
+\begin{lstlisting}
+X_train_transformed = preprocessor_strict.fit_transform(X_train_pre)   # fit on train rows
+X_all_transformed = preprocessor_strict.transform(X_pre[pre_sanction_features])
+X_graph = torch.tensor(np.asarray(X_all_transformed, dtype=np.float32))  # (10000, 28)
+pyg_graph = from_networkx(G_app)
+edge_index = pyg_graph.edge_index.long()                               # (2, 375230)
+y_graph = torch.tensor(df["is_confirmed_fraud"].to_numpy(), dtype=torch.long)
+train_mask = torch.zeros(len(df), dtype=torch.bool); train_mask[train_indices] = True
+test_mask = torch.zeros(len(df), dtype=torch.bool);  test_mask[test_indices] = True
+\end{lstlisting}
+\code{edge_index} is the PyG format: a $2 \times E$ tensor of (source, target) pairs. \code{from_networkx} adds
+both directions of each undirected edge, so 187{,}615 edges become 375{,}230.
+
+\subsection{Model (Cell 42)}
+\begin{lstlisting}
+class GraphSAGEFraudDetector(nn.Module):
+    def __init__(self, input_dim, hidden_dim=32, dropout=0.3):
+        super().__init__()
+        self.conv1 = SAGEConv(input_dim, hidden_dim)
+        self.conv2 = SAGEConv(hidden_dim, hidden_dim)
+        self.classifier = nn.Linear(hidden_dim, 1)
+        self.dropout = dropout
+    def forward(self, x, edge_index):
+        x = self.conv1(x, edge_index); x = F.relu(x)
+        x = F.dropout(x, p=self.dropout, training=self.training)
+        x = self.conv2(x, edge_index); x = F.relu(x)
+        x = F.dropout(x, p=self.dropout, training=self.training)
+        return self.classifier(x).squeeze(-1)       # (num_nodes,) logits
+\end{lstlisting}
+\code{SAGEConv} defaults to mean aggregation: output $= W_1 x_v + W_2 \cdot \text{mean}_{u \in N(v)} x_u$ (+ bias).
+Printed: \code{SAGEConv(28, 32, aggr=mean)}; 3{,}937 parameters.
+
+\subsection{Training (Cell 43)}
+\begin{lstlisting}
+pos_weight = negative_count / positive_count.clamp(min=1)    # 7904 / 96 = 82.33
+criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+optimizer = torch.optim.Adam(gnn_model.parameters(), lr=0.005, weight_decay=1e-4)
+for epoch in range(1, 201):
+    gnn_model.train(); optimizer.zero_grad()
+    logits = gnn_model(X_graph, edge_index)                  # ALL 10,000 nodes
+    loss = criterion(logits[train_mask], y_graph[train_mask].float())
+    loss.backward(); optimizer.step()
+    # keep the state with the lowest TRAINING loss; patience 20
+\end{lstlisting}
+\begin{warnbox}[What is wrong with this protocol]
+\code{gnn_model(X_graph, edge_index)} runs on the whole graph, so test nodes pass their features to training
+nodes during training (transductive). Early stopping uses training loss, and the threshold is fixed at 0.5.
+Results (PR-AUC 0.9445; 0.9185 after 100{,}000 epochs without mule edges) are therefore not final.
+\end{warnbox}
+
+Cell 45 rebuilds the graph without \code{primary_mule_account_id} using \code{itertools.combinations} and a
+\code{Counter} of skipped high-degree groups (FV agent 190, approver 40, ops 70, collections 110, underwriter 90
+skipped). Cells 47--48 train for 1{,}000 and 100{,}000 epochs to study loss convergence.
+
+\qahead
+\qa{What does \code{squeeze(-1)} do?}{Turns the $(N, 1)$ output into a vector of $N$ logits, matching the label vector.}
+
+\qa{Why \code{BCEWithLogitsLoss} instead of sigmoid + \code{BCELoss}?}{It fuses both using the log-sum-exp trick, which
+is numerically stable for large logits, and supports \code{pos_weight}.}
+
+\qa{What does \code{training=self.training} do in dropout?}{Applies dropout only in \code{train()} mode; after
+\code{eval()} it is a no-op.}
+
+\qa{Why is the loss computed only on \code{train_mask}?}{So test labels never enter the gradient. But the test nodes'
+features still flow through the graph, which is the transductive issue.}
+
+\qa{What does \code{weight_decay=1e-4} do?}{Adds L2 regularisation on the weights inside Adam.}
+
+%==========================================================
+\section{Validation split and tabular benchmark (Cells 51--61)}
+%==========================================================
+\begin{lstlisting}
+X_dev = X_pre.loc[train_indices, pre_sanction_features].copy()     # the 8,000 non-test rows
+y_dev = y.loc[train_indices].copy()
+X_test_benchmark = X_pre.loc[test_indices, pre_sanction_features].copy()
+X_fit, X_val, y_fit, y_val = train_test_split(
+    X_dev, y_dev, test_size=0.20, stratify=y_dev, random_state=RANDOM_STATE)
+# 6,400 (77 fraud) / 1,600 (19 fraud) / 2,000 (24 fraud)
+
+scale_pos_weight = (y_fit == 0).sum() / (y_fit == 1).sum()          # 82.12
+benchmark_models = {
+  "Logistic Regression": Pipeline([..., LogisticRegression(class_weight="balanced", max_iter=3000)]),
+  "Decision Tree": Pipeline([..., DecisionTreeClassifier(class_weight="balanced", max_depth=5,
+                                                         min_samples_leaf=20)]),
+  "RBF SVM": Pipeline([..., SVC(kernel="rbf", class_weight="balanced", probability=True)]),
+  "XGBoost": Pipeline([..., XGBClassifier(n_estimators=300, max_depth=3, learning_rate=0.03,
+          subsample=0.8, colsample_bytree=0.8, scale_pos_weight=scale_pos_weight,
+          eval_metric="logloss")]),
+  "CatBoost": CatBoostClassifier(iterations=500, depth=5, learning_rate=0.03,
+          loss_function="Logloss", eval_metric="PRAUC", auto_class_weights="Balanced",
+          verbose=False, allow_writing_files=False)}
+# CatBoost: model.fit(X_fit, y_fit, cat_features=categorical_features)
+\end{lstlisting}
+
+\subsection{Threshold selection (Cells 57, 59)}
+\begin{lstlisting}
+thresholds = np.unique(np.concatenate([[0.0], probabilities,
+                                       [np.nextafter(probabilities.max(), np.inf)]]))
+for threshold in thresholds:
+    predictions = (probabilities >= threshold).astype(int)
+    # compute precision, recall, F1 on y_val
+    if (best is None or candidate["Validation F1"] > best["Validation F1"] + 1e-12
+        or (abs(candidate["Validation F1"] - best["Validation F1"]) <= 1e-12
+            and candidate["Validation Precision"] > best["Validation Precision"])):
+        best = candidate
+\end{lstlisting}
+Using every observed score as a candidate is exhaustive: F1 can only change at those points.
+\code{np.nextafter(max, inf)} adds the smallest number above the maximum, i.e.\ ``flag nobody''. This early version
+breaks ties by higher precision; from Cell 69 on, ties go to fewer alerts.
+
+Cell 59 rebuilds each model with \code{make_fresh_preprocessor()} and \code{sklearn.base.clone}, and asserts the
+split sizes (77 and 19 frauds). Cell 60 trains an XGBoost variant (200 trees, depth 4; validation PR-AUC 0.0170)
+which was not adopted.
+
+\begin{outbox}[Output (validation PR-AUC)]
+XGBoost 0.0181, CatBoost 0.0177, LR 0.0166, SVM 0.0126, Decision Tree 0.0115.
+\end{outbox}
+
+\qahead
+\qa{Why is \code{X_test_benchmark} built from \code{test_indices}?}{To keep exactly the same 2{,}000 test rows as the
+first split, so every later model is compared on one test set.}
+
+\qa{Why does CatBoost not use the one-hot pipeline?}{It handles categoricals natively with ordered target statistics,
+given \code{cat_features}.}
+
+\qa{What does \code{clone} do?}{Copies a model's hyperparameters without any fitted state, so refitting starts fresh.}
+
+\qa{Why include 0.0 and \code{nextafter(max)} as thresholds?}{They are the ``flag everyone'' and ``flag nobody''
+extremes, so the search covers the full range.}
+
+%==========================================================
+\section{Original FP-Growth (Cells 62--69)}
+%==========================================================
+\begin{lstlisting}
+# Cell 65: quartile edges learned on fit rows
+for col in numeric_fp_features:
+    if values.nunique() >= 4:
+        _, edges = pd.qcut(values, q=4, retbins=True, duplicates="drop")
+    else:
+        edges = np.unique(values)
+def make_fp_transactions(frame):
+    for col in numeric_fp_features:
+        bin_number = np.searchsorted(edges[1:-1], value, side="right")
+        items.append(f"{col}=Q{bin_number + 1}")
+    for col in categorical_fp_features:
+        items.append(f"{col}={value}")
+
+# Cell 66-67: mine on fit transactions
+fp_train_encoded = pd.DataFrame(TransactionEncoder().fit(t).transform(t), columns=...)
+fp_train_labeled["is_confirmed_fraud=1"] = df.loc[X_fit.index, "is_confirmed_fraud"].astype(bool)
+fraud_labeled_itemsets = fpgrowth(fp_train_labeled, min_support=0.005, use_colnames=True, max_len=5)
+all_fp_rules = association_rules(fraud_labeled_itemsets, metric="confidence", min_threshold=0.0)
+fraud_rules = all_fp_rules[all_fp_rules["consequents"] == frozenset(["is_confirmed_fraud=1"])]
+
+# Cell 69: score = strongest matching rule
+def score_transactions(transactions):
+    for transaction in transactions:
+        matched = [conf for ante, conf in zip(candidate_antecedents, candidate_confidences)
+                   if ante.issubset(set(transaction))]
+        scores.append(max(matched) if matched else 0.0)
+\end{lstlisting}
+\begin{outbox}[Output]
+41 items, 33{,}653 frequent itemsets; 91 fraud rules, 34 after screening (lift $\geq 1.10$, confidence $\geq 0.012$,
+antecedent $\geq 10$). Validation PR-AUC 0.0121, F1 0.026, 1{,}137 alerts.
+\end{outbox}
+\begin{warnbox}[The bug]
+\code{duplicates="drop"} silently merged identical quartile edges. For \code{udyam_registration_flag} (0/1) and
+\code{max_dpd_ever} (mostly 0) all values landed in ``Q1'', so those items were present in 100\% of transactions
+(support 1.000 in the output) and carried no information. Fixed in Cells 94--95.
+\end{warnbox}
+
+\qahead
+\qa{What does \code{TransactionEncoder} produce?}{A Boolean matrix: one row per transaction, one column per distinct
+item, True if the item is present. FP-Growth needs this format.}
+
+\qa{Why add the label as an item?}{So FP-Growth can find itemsets that co-occur with fraud; rules with the fraud item
+as consequent are fraud rules.}
+
+\qa{What in the output should have revealed the bug earlier?}{The top itemsets \code{(udyam_registration_flag=Q1)}
+and \code{(max_dpd_ever=Q1)} had support 1.000: every application had them.}
+
+%==========================================================
+\section{Communities and network features (Cells 70--79)}
+%==========================================================
+\begin{lstlisting}
+communities = nx.community.louvain_communities(G_app, seed=RANDOM_STATE, resolution=1)
+modularity = nx.community.modularity(G_app, communities)     # 91 communities, 0.5334
+
+G_network = G_app_no_mule
+network_features["network_degree"] = pd.Series(dict(G_network.degree()))
+network_features["average_neighbor_degree"] = pd.Series(nx.average_neighbor_degree(G_network))
+network_features["clustering_coefficient"] = pd.Series(nx.clustering(G_network))
+# community_id, community_size from louvain on G_network (89 communities, 0.5352)
+for u, v, edge_data in G_network.edges(data=True):
+    shared_types = edge_data.get("shared_entity_types", set())   # BUG: wrong key
+    for t in shared_types:
+        network_features.at[u, f"neighbors_via_{t}"] += 1
+        network_features.at[v, f"neighbors_via_{t}"] += 1
+\end{lstlisting}
+\begin{warnbox}[Bug and fix (Cells 72--73)]
+\code{G_app} stores edge types under \code{shared_entity_types}, but \code{G_app_no_mule} (Cell 45) stores them under
+\code{entity_types}. \code{.get(..., set())} returned an empty set silently, so every count was 0. Cell 72 printed
+the edge attributes, and Cell 73 reran the loop with \code{edge_data.get("entity_types", set())}.
+\end{warnbox}
+
+Cell 74 joins the 14 application features with 13 non-constant network features (27 columns) and casts
+\code{community_id} to string so it is one-hot encoded. Cells 75--76 train the five classifiers on these features;
+Cell 77 audits community fraud rates and XGBoost importances; Cells 78--79 drop community features and then keep only
+degree, average neighbour degree and clustering.
+
+\qahead
+\qa{Why cast \code{community_id} to string?}{Community numbers are labels, not quantities. As integers, the model would
+treat community 80 as ``bigger'' than community 3.}
+
+\qa{Why was \code{.get(key, set())} dangerous here?}{It hides a missing key by returning an empty default, so the bug
+produced plausible zeros instead of an error. An assertion that counts are non-zero (added in Cell 73) catches it.}
+
+\qa{Why are these features still not used in the final model?}{They are computed on a graph that contains validation and
+test applications, so information crosses splits.}
+
+%==========================================================
+\section{Fit-only reference graph and strict variants (Cells 80--84)}
+%==========================================================
+\subsection{Building features for fit and validation rows (Cell 80)}
+\begin{lstlisting}
+fit_entity_apps = defaultdict(list)
+for row_id in fit_row_ids:                                   # fit rows ONLY
+    for entity_col in entity_columns_no_mule:
+        fit_entity_apps[(entity_col, str(df.at[row_id, entity_col]))].append(row_id)
+fit_entity_apps = {k: m for k, m in fit_entity_apps.items() if 2 <= len(m) <= 30}
+
+G_fit_reference = nx.Graph(); G_fit_reference.add_nodes_from(fit_row_ids)
+for (entity_col, _), members in fit_entity_apps.items():
+    for u, v in combinations(members, 2):
+        # add edge, or add entity_col to its entity_types set
+
+for val_row_id in val_row_ids:                               # validation: look-up only
+    all_fit_neighbors = set()
+    for entity_col in entity_columns_no_mule:
+        key = (entity_col, str(df.at[val_row_id, entity_col]))
+        for fit_row_id in fit_entity_apps.get(key, []):
+            all_fit_neighbors.add(fit_row_id)
+    val_network_ref.at[val_row_id, "network_degree"] = len(all_fit_neighbors)
+    val_network_ref.at[val_row_id, "average_neighbor_degree"] = np.mean(
+        [fit_reference_degree.get(r, 0) for r in all_fit_neighbors])
+    sub = G_fit_reference.subgraph(all_fit_neighbors)        # clustering among its neighbours
+    val_network_ref.at[val_row_id, "clustering_coefficient"] = (
+        sub.number_of_edges() / (len(all_fit_neighbors) * (len(all_fit_neighbors) - 1) / 2))
+\end{lstlisting}
+A validation application is never added to the graph. Its features are computed as if it were attached: degree =
+number of distinct fit neighbours; clustering = how many of those neighbours are linked to each other.
+
+\subsection{Strict variants (Cell 84)}
+\begin{lstlisting}
+def build_reference_features(excluded_relationships):
+    relationship_columns = [c for c in all_relationship_columns
+                            if c not in excluded_relationships]
+    # same logic as Cell 80, but the lookup keeps 1-30 members so a validation
+    # application can link to even a single fit row; edges need >= 2 members
+    return G_ref, X_fit_variant, X_val_variant, relationship_columns
+
+results_84 = [evaluate_xgb_variant("Application features only", X_fit_app_only, X_val_app_only)]
+G_ref_full, X_fit_ref_full, X_val_ref_full, _ = build_reference_features(
+    excluded_relationships={"primary_mule_account_id"})
+G_ref_no_guarantor, X_fit_ref_no_guar, X_val_ref_no_guar, _ = build_reference_features(
+    excluded_relationships={"primary_mule_account_id", "guarantor_id"})
+\end{lstlisting}
+\code{evaluate_xgb_variant} builds a fresh preprocessor and XGBoost (same settings), fits on fit rows and picks the
+validation-F1 threshold.
+\begin{outbox}[Output (validation PR-AUC)]
+Application only 0.0181; fit-only graph without mule 0.8781; without mule or guarantor 0.4521. Edges: 98{,}627 and
+87{,}891.
+\end{outbox}
+
+\qahead
+\qa{Why key the lookup by \code{(column, value)} and not just value?}{Different roles could share an ID string. The
+tuple keeps a DSA and a CA auditor with the same code separate.}
+
+\qa{Why does the validation clustering coefficient use a subgraph of fit neighbours?}{The validation node is not in the
+graph. Clustering of a node is the share of its neighbour pairs that are connected, which can be computed directly
+from its would-be neighbours inside the fit graph.}
+
+\qa{Why rebuild the whole graph rather than just drop the guarantor columns?}{Guarantor links also change degree,
+average neighbour degree and clustering. Rebuilding removes their influence on every feature.}
+
+\qa{Why drop columns that are constant on fit rows?}{They carry no information and can break scaling (zero variance).
+The decision is made on fit rows only.}
+
+%==========================================================
+\section{Strict GraphSAGE (Cells 85--87)}
+%==========================================================
+\subsection{Graph tensors (Cell 85)}
+\begin{lstlisting}
+gnn_relationship_columns = ["borrower_entity_id", "dsa_id", "fv_agent_id", "ca_auditor_id",
+    "lva_id", "underwriter_id", "approver_id", "disbursement_ops_id", "collections_agent_id"]
+gnn_fit_position = {row_id: pos for pos, row_id in enumerate(gnn_fit_rows)}            # 0..6399
+gnn_val_position = {row_id: n_gnn_fit + pos for pos, row_id in enumerate(gnn_val_rows)} # 6400..7999
+
+for entity_key, fit_members in fit_entity_rows.items():
+    if len(fit_members) > MAX_ENTITY_FIT_DEGREE:
+        continue
+    fit_positions = [gnn_fit_position[r] for r in fit_members]
+    for u, v in combinations(fit_positions, 2):
+        gnn_fit_directed_edges.add((u, v)); gnn_fit_directed_edges.add((v, u))
+    for val_row_id in val_entity_rows.get(entity_key, []):
+        for fit_pos in fit_positions:
+            gnn_val_incoming_edges.add((fit_pos, gnn_val_position[val_row_id]))
+
+gnn_fit_edge_index = torch.tensor(list(gnn_fit_directed_edges)).t().contiguous()
+gnn_inference_edge_index = torch.tensor(
+    list(gnn_fit_directed_edges | gnn_val_incoming_edges)).t().contiguous()
+
+gnn_fit_features_np = gnn_feature_preprocessor.fit_transform(X_fit[pre_sanction_features])
+gnn_val_features_np = gnn_feature_preprocessor.transform(X_val[pre_sanction_features])
+gnn_all_features = torch.tensor(np.vstack([gnn_fit_features_np, gnn_val_features_np]))
+assert all(src < n_gnn_fit for src, dst in gnn_val_incoming_edges)
+\end{lstlisting}
+Node positions are laid out as fit nodes first (0--6{,}399), then validation (6{,}400--7{,}999). The training graph
+contains only fit nodes; the inference graph adds one-way edges into validation nodes.
+
+\begin{outbox}[Output]
+87{,}891 fit edges (175{,}782 directed), 46{,}467 validation incoming edges, all 1{,}600 validation nodes connected,
+feature matrices (6{,}400, 28) and (8{,}000, 28).
+\end{outbox}
+
+\subsection{Training with validation PR-AUC checkpointing (Cell 87)}
+\begin{lstlisting}
+gnn_strict_tuned = GraphSAGEFraudDetector(input_dim=28, hidden_dim=32, dropout=0.3)
+loss_function = torch.nn.BCEWithLogitsLoss(pos_weight=torch.tensor([negative_count / positive_count]))
+optimizer = torch.optim.Adam(gnn_strict_tuned.parameters(), lr=0.005, weight_decay=1e-4)
+max_epochs, patience, min_delta = 1000, 60, 1e-4
+for epoch in range(1, max_epochs + 1):
+    gnn_strict_tuned.train(); optimizer.zero_grad()
+    fit_logits = gnn_strict_tuned(gnn_fit_features, gnn_fit_edge_index)   # fit graph only
+    loss = loss_function(fit_logits, gnn_fit_labels.float())
+    loss.backward(); optimizer.step()
+
+    gnn_strict_tuned.eval()
+    with torch.no_grad():
+        all_logits = gnn_strict_tuned(gnn_all_features, gnn_inference_edge_index)
+        current_val_probs = torch.sigmoid(all_logits[n_gnn_fit:]).cpu().numpy()
+    current_val_pr_auc = average_precision_score(y_val_array, current_val_probs)
+    if current_val_pr_auc > best_val_pr_auc + min_delta:
+        best_val_pr_auc, best_epoch = current_val_pr_auc, epoch
+        best_state = copy.deepcopy(gnn_strict_tuned.state_dict())
+        best_val_probs = current_val_probs.copy()
+        epochs_without_improvement = 0
+    else:
+        epochs_without_improvement += 1
+    if epochs_without_improvement >= patience:
+        break
+gnn_strict_tuned.load_state_dict(best_state)
+# then: threshold = select by max validation F1 on best_val_probs
+\end{lstlisting}
+\begin{outbox}[Output]
+Best epoch 357, validation PR-AUC 0.6204, ROC-AUC 0.9076; early stop at 417; threshold 0.963721; validation 11 TP,
+3 FP, F1 0.667; training time 23 s.
+\end{outbox}
+
+\qahead
+\qa{Why is \code{all_logits[n_gnn_fit:]} the validation output?}{Validation nodes were placed after the 6{,}400 fit nodes
+in both the feature matrix and the edge indices.}
+
+\qa{Why does validation inference use different edges from training?}{Training sees only fit$\leftrightarrow$fit edges.
+Scoring adds fit$\to$validation edges so validation nodes receive messages. Fit nodes' outputs are unchanged by the
+extra edges because those edges only point into validation nodes.}
+
+\qa{Why \code{copy.deepcopy(state_dict())}?}{\code{state_dict()} returns references to live tensors; without a deep copy
+the saved ``best'' weights would keep changing as training continues.}
+
+\qa{Why \code{torch.no_grad()}?}{Disables gradient tracking during evaluation, saving memory and time.}
+
+\qa{What does \code{.t().contiguous()} do on the edge tensor?}{The list of $(u, v)$ pairs becomes an $E \times 2$
+tensor; \code{.t()} transposes to the $2 \times E$ PyG format, and \code{.contiguous()} lays it out in memory as PyG
+expects.}
+
+\qa{Is the model evaluated on validation every epoch, and is that leakage?}{Yes, every epoch, but validation labels only
+choose which saved weights to keep and the threshold. They never enter the loss. The test set is untouched.}
+
+%==========================================================
+\section{Test preparation and final evaluation (Cells 88--89)}
+%==========================================================
+\subsection{Test features without touching test labels (Cell 88)}
+\begin{lstlisting}
+assert not set(fit_rows).intersection(test_rows)
+# Part A: graph-feature XGBoost - same look-up logic as validation, using G_ref_no_guarantor
+X_test_ref_no_guar = pd.concat([X_test_benchmark[pre_sanction_features],
+                                X_test_network_raw[network_columns_used_by_xgb]], axis=1)
+X_test_ref_no_guar = X_test_ref_no_guar.reindex(columns=X_fit_ref_no_guar.columns)
+
+# Part B: GraphSAGE - test nodes at positions 6400..8399
+for test_offset, test_row_id in enumerate(test_rows):
+    test_node_position = n_gnn_fit + test_offset
+    for entity_col in gnn_relationship_columns:
+        for fit_row_id in gnn_test_entity_lookup.get((entity_col, str(value)), []):
+            gnn_test_incoming_edges.add((gnn_fit_position[fit_row_id], test_node_position))
+gnn_fit_test_features = torch.tensor(np.vstack([gnn_fit_features_np, gnn_test_features_np]))
+gnn_fit_test_edge_index = torch.tensor(
+    list(gnn_fit_directed_edges.union(gnn_test_incoming_edges))).t().contiguous()
+\end{lstlisting}
+\code{reindex(columns=...)} forces the test matrix to the exact column order the model was trained on.
+
+\subsection{Final test comparison (Cell 89)}
+\begin{lstlisting}
+def select_validation_threshold(y_true, probabilities):
+    """Maximize F1 on validation data; break ties with fewer alerts."""
+    # sweep unique scores + nextafter(max); keep best F1, tie -> fewer alerts
+
+def fit_tabular_pipeline(name, classifier):
+    model = Pipeline([("preprocessor", make_final_tabular_preprocessor()),
+                      ("classifier", classifier)])
+    model.fit(X_fit_app, y_fit)
+    val_prob = model.predict_proba(X_val_app)[:, 1]
+    test_prob = model.predict_proba(X_test_app)[:, 1]
+    final_model_outputs[name] = {"validation_probabilities": val_prob,
+        "test_probabilities": test_prob,
+        "threshold": select_validation_threshold(y_val_array, val_prob)["threshold"]}
+
+fit_tabular_pipeline("Logistic Regression", LogisticRegression(...))
+# ... Decision Tree, RBF SVM, XGBoost; CatBoost fitted separately; graph_xgb_final on
+#     X_fit_ref_no_guar; FP-Growth via score_transactions; GraphSAGE reuses gnn_strict_tuned:
+gnn_strict_tuned.eval()
+with torch.no_grad():
+    gnn_test_logits = gnn_strict_tuned(gnn_fit_test_features, gnn_fit_test_edge_index)
+    gnn_test_probabilities = torch.sigmoid(gnn_test_logits[n_gnn_fit:]).cpu().numpy()
+
+# Section 6: the ONLY place test labels are read
+y_test_final = df.loc[X_test_benchmark.index, "is_confirmed_fraud"].astype(int).to_numpy()
+for model_name, output in final_model_outputs.items():
+    predictions = (output["test_probabilities"] >= output["threshold"]).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y_test_final, predictions, labels=[0, 1]).ravel()
+    # test PR-AUC, ROC-AUC, precision, recall, F1, alerts
+\end{lstlisting}
+\begin{outbox}[Output]
+GraphSAGE PR-AUC 0.7620, F1 0.8095 (17 TP, 1 FP); graph XGBoost 0.6672, F1 0.7179 (14 TP, 1 FP); best tabular LR 0.0185.
+\end{outbox}
+
+\qahead
+\qa{How does the code guarantee test labels did not influence any model?}{All models are fitted and all thresholds
+chosen before \code{y_test_final} is created in the last section of Cell 89. The pipeline audit later recomputes
+each threshold from validation data and checks it matches.}
+
+\qa{What is \code{final_model_outputs} and why is it useful?}{One dictionary holding each model's validation scores,
+test scores and threshold. Every later step (bootstrap, audit, risk bins, business tables) reads from it, so all
+analyses use identical predictions.}
+
+\qa{Why not retrain the GraphSAGE in Cell 89?}{The checkpoint and threshold were already chosen on validation in Cell 87.
+Retraining could give a different model and would break the link to that selection.}
+
+%==========================================================
+\section{Bootstrap and paired bootstrap (Cells 90--91)}
+%==========================================================
+\begin{lstlisting}
+PAIRED_BOOTSTRAP_REPLICATES, PAIRED_BOOTSTRAP_SEED = 2000, 91
+positive_indices = np.flatnonzero(y_test_array == 1)      # 24
+negative_indices = np.flatnonzero(y_test_array == 0)      # 1,976
+rng = np.random.default_rng(PAIRED_BOOTSTRAP_SEED)
+for _ in range(PAIRED_BOOTSTRAP_REPLICATES):
+    sampled_indices = np.concatenate([
+        rng.choice(positive_indices, size=len(positive_indices), replace=True),
+        rng.choice(negative_indices, size=len(negative_indices), replace=True)])
+    metric_a = paired_metrics(stronger_model, sampled_indices)     # same rows
+    metric_b = paired_metrics(comparison_model, sampled_indices)   # for both models
+    for metric in bootstrap_differences:
+        bootstrap_differences[metric].append(metric_a[metric] - metric_b[metric])
+ci_low, ci_high = np.percentile(differences, [2.5, 97.5])
+\end{lstlisting}
+Cell 90 is the same loop with 1{,}000 replicates per model (no differencing). Thresholds stay fixed; only the rows
+are resampled.
+\begin{outbox}[Output]
+GraphSAGE PR-AUC CI 0.599--0.916. Paired GraphSAGE minus graph XGBoost: PR-AUC $+0.095$ [0.007, 0.204],
+ROC-AUC $+0.037$ [0.0004, 0.085], F1 $+0.092$ [$-0.050$, 0.254].
+\end{outbox}
+
+\qahead
+\qa{Why resample positives and negatives separately?}{Stratification: every replicate keeps exactly 24 frauds, so
+PR-AUC is always defined and comparable.}
+
+\qa{Why use the same \code{sampled_indices} for both models?}{That is what makes it paired. Variation from which rows were
+drawn affects both models equally and cancels in the difference.}
+
+\qa{What does \code{bootstrap_fraction_difference_positive} report?}{The share of replicates where model A beat model B,
+a quick one-sided view of the comparison.}
+
+%==========================================================
+\section{Pipeline audit and corrected FP-Growth (audit cell, Cells 94--99)}
+%==========================================================
+The pipeline audit is read-only: it checks split disjointness and sizes, label alignment, that no label-conditioned
+feature is in the 14, that strict graphs contain no mule or guarantor edges (by inspecting actual edges, not only
+column names), and recomputes each model's validation threshold and test confusion matrix. Result: 34 PASS,
+2 REVIEW, both about the FP-Growth numeric encoding.
+
+\begin{lstlisting}
+# Cell 95: exact values for low-cardinality numerics, quartiles otherwise
+for col in numeric_fp_features:
+    unique_values = np.sort(values.dropna().unique())
+    if len(unique_values) <= 8:
+        fp_numeric_strategies[col] = {"kind": "exact", "values": unique_values}
+    else:
+        _, edges = pd.qcut(values, q=4, retbins=True, duplicates="drop")
+        fp_numeric_strategies[col] = {"kind": "quantile", "edges": np.unique(edges)}
+
+frequent_itemsets_v2 = fpgrowth(fp_train_encoded_v2, min_support=0.001, max_len=4)
+frequent_labeled_itemsets_v2 = fpgrowth(fp_train_labeled_v2, min_support=0.001, max_len=5)
+for row in frequent_labeled_itemsets_v2.itertuples(index=False):
+    itemset = frozenset(row.itemsets)
+    if fraud_item not in itemset: continue
+    antecedents = itemset - {fraud_item}
+    antecedent_support = support_lookup_v2.get(antecedents)
+    confidence = row.support / antecedent_support
+    lift = confidence / training_fraud_rate
+\end{lstlisting}
+Rules are computed by hand: confidence = joint support / antecedent support, using a lookup from the feature-only
+itemsets. Screening and scoring are as before (max matching confidence), threshold from validation.
+\begin{outbox}[Output]
+97{,}333 feature itemsets, 412{,}219 labelled, 2{,}773 fraud rules, 1{,}747 candidates. Validation threshold 0.0331.
+Test PR-AUC 0.0136, F1 0.0350, 12 TP, 649 FP. A separate revised results table keeps the original intact.
+\end{outbox}
+
+\qahead
+\qa{Why compute confidence manually instead of \code{association_rules}?}{With 412{,}219 itemsets, generating every rule
+would be slow; we only need rules whose consequent is fraud, so we compute those directly.}
+
+\qa{Why keep the original results table unchanged?}{Transparency: the defective run stays documented, and the
+correction is reported separately as an audit-driven re-evaluation.}
+
+%==========================================================
+\section{Diagnostics (Cells 100--107 and untitled cells)}
+%==========================================================
+\subsection{CatBoost zero F1 (Cell 100)}
+Recomputes validation and test confusion matrices at the fixed threshold 0.560 and compares score distributions by
+label: validation 1 TP, 21 FP; test 0 TP, 25 FP.
+
+\subsection{Train vs test metrics (Cell 102)}
+Refits the tabular models with the original settings, scores the 6{,}400 fit rows, and checks that refitted test
+predictions match the saved ones (maximum difference 0.0 for every model). FP-Growth training scores are flagged as
+optimistic because its rules were mined with training labels.
+
+\subsection{Risk bins and ties (Cells 103--106)}
+\begin{lstlisting}
+k = max(1, int(np.ceil(0.02 * n_test)))       # 40 = top 2%
+cutoff = np.sort(scores)[-k]
+selected = scores >= cutoff                   # keeps every application tied at the cutoff
+\end{lstlisting}
+Cell 103 splits ranked applications into 50 equal bins of 40; Cell 104--105 find that FP-Growth has huge ties
+(97\% of test applications share a score); Cell 106 builds tie-aware bins that never split equal scores.
+
+\subsection{SVM score-direction fix (untitled cells after Cell 107)}
+\begin{lstlisting}
+svm_val_score = np.asarray(svm_model.decision_function(X_val)).ravel()
+svm_test_score = np.asarray(svm_model.decision_function(X_test_benchmark)).ravel()
+candidates = np.append(np.unique(svm_val_score), np.max(svm_val_score) + 1e-10)
+for threshold in candidates:
+    pred = (svm_val_score >= threshold).astype(int)
+    candidate = (f1_score(y_val_arr, pred, zero_division=0), -int(pred.sum()), threshold)
+    if best is None or candidate > best:      # max F1, then fewer alerts
+        best = candidate
+\end{lstlisting}
+Diagnosis showed \code{predict_proba} gave training ROC-AUC 0.0029 while \code{decision_function} gave 0.997, i.e.\ the
+Platt calibration was inverted. With decision scores: test ROC-AUC 0.630, PR-AUC 0.024, F1 0.087. The tuple comparison
+\code{(f1, -alerts, threshold)} is a compact way to say ``maximise F1, then minimise alerts''.
+
+\subsection{Business tables (untitled)}
+\begin{lstlisting}
+candidate = full_df.loc[X_te_obj.index].copy()
+assert np.array_equal(candidate["is_confirmed_fraud"].to_numpy(), y_business)  # alignment check
+row["flagged_sanctioned_exposure_INR"] = np.nansum(amounts[pred == 1])
+row["caught_fraud_exposure_INR"] = np.nansum(amounts[(pred == 1) & (y_business == 1)])
+\end{lstlisting}
+The sanctioned amounts are joined to test rows by index, and the code refuses to report exposure unless the labels
+line up exactly.
+
+\subsection{SHAP (untitled)}
+\begin{lstlisting}
+shap_model = graph_xgb_final
+assert np.allclose(shap_model.predict_proba(X_test_shap_raw)[:, 1], saved_test_scores)
+preprocessor = shap_model.named_steps["preprocessor"]
+xgb_estimator = shap_model.named_steps["classifier"]
+background_raw = X_fit_shap_raw.sample(n=100, random_state=42)       # fit-data background
+explainer = shap.TreeExplainer(xgb_estimator, data=preprocessor.transform(background_raw),
+                               feature_perturbation="interventional", model_output="probability")
+shap_values = explainer.shap_values(preprocessor.transform(X_test_shap_raw))
+# map each transformed column (e.g. categorical__city_tier_Tier_2) back to its raw feature,
+# sum SHAP over a feature's columns, then importance = mean(|grouped SHAP|) over test rows
+\end{lstlisting}
+\begin{outbox}[Output]
+Graph XGBoost: average neighbour degree 24.0\%, FV-agent neighbours 13.9\%, CA-auditor neighbours 8.5\%, degree 7.4\%,
+clustering 5.9\% of normalised importance. Application-only XGBoost: importance spread across \code{ubo_age},
+\code{dsa_vintage_months}, \code{underwriter_tenure_months} (about 14\% each).
+\end{outbox}
+
+\qahead
+\qa{Why does the SHAP cell first assert predictions match the saved scores?}{To be sure it is explaining the exact
+model that produced the reported results, not a refitted variant.}
+
+\qa{Why explain the XGBoost estimator separately from the preprocessor?}{TreeExplainer works on the tree model; the
+inputs must be passed through the same fitted preprocessor first.}
+
+\qa{What does \code{model_output="probability"} need, and why the background sample?}{Probability-scale explanations
+need an interventional background dataset to integrate over; 100 fit rows keep it fast and leakage-free.}
+
+\qa{Why does the top-2\% code use \code{scores >= cutoff} rather than taking exactly 40 rows?}{To keep all applications
+tied at the cutoff together, so the queue does not depend on arbitrary ordering within ties.}
+
+%==========================================================
+\section{General code questions}
+%==========================================================
+\qa{How do you ensure reproducibility?}{\code{RANDOM_STATE = 42} for splits, sklearn, XGBoost, CatBoost and
+\code{torch.manual_seed}; seed 91 for the paired bootstrap; and audits that refit models and confirm identical
+predictions.}
+
+\qa{How do you prevent leakage in code, not just in principle?}{Preprocessors fitted on fit rows inside pipelines; graph
+lookups built from fit rows only; one-way edges into validation/test nodes with assertions; thresholds chosen on
+validation; test labels read in one place; and a read-only audit that recomputes everything.}
+
+\qa{Which libraries did you use?}{pandas, NumPy, scikit-learn 1.9, XGBoost 3.4, CatBoost 1.2, mlxtend 0.25 (FP-Growth),
+NetworkX 3.7 (graphs, Louvain), PyTorch 2.14 (CPU) and PyTorch Geometric 2.8 (\code{SAGEConv}), SHAP 0.54.}
+
+\qa{How long does training take?}{Seconds: strict GraphSAGE about 23 s for 417 epochs on CPU; XGBoost under 1 s;
+CatBoost about 20--40 s.}
+
+\qa{Why is GraphSAGE trained full-batch rather than with neighbour sampling?}{The graph (6{,}400 nodes, 176k directed
+edges, 28 features) fits easily in memory, so full-batch is simpler and deterministic. Neighbour sampling would be
+needed at bank scale.}
+
+\qa{Where is the Stage~2 HGNN code?}{It is not in this notebook. The deck reports it was run on identifiers and labels
+reconstructed from the seeded generator code.}
+
+\end{document}

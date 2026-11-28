@@ -1,0 +1,952 @@
+{
+ "p0": 0.01203125,
+ "n_actors": 16273,
+ "n_tested": 437,
+ "flagged": [
+  {
+   "actor": "CA_3",
+   "role": "ca_auditor_id",
+   "n": 21,
+   "k": 21,
+   "risk": 0.6813004032258064,
+   "lift": 56.62756598240469,
+   "share": 0.2727272727272727,
+   "q": 7.906666110062838e-37,
+   "planted": true
+  },
+  {
+   "actor": "MULE_1",
+   "role": "primary_mule_account_id",
+   "n": 20,
+   "k": 20,
+   "risk": 0.6706770833333333,
+   "lift": 55.74458874458874,
+   "share": 0.2597402597402597,
+   "q": 3.285887214571569e-35,
+   "planted": true
+  },
+  {
+   "actor": "OPS_2",
+   "role": "disbursement_ops_id",
+   "n": 18,
+   "k": 18,
+   "risk": 0.6471540178571429,
+   "lift": 53.78942486085343,
+   "share": 0.23376623376623376,
+   "q": 1.5133517772401357e-31,
+   "planted": true
+  },
+  {
+   "actor": "MULE_2",
+   "role": "primary_mule_account_id",
+   "n": 16,
+   "k": 16,
+   "risk": 0.6200120192307692,
+   "lift": 51.53346653346653,
+   "share": 0.2077922077922078,
+   "q": 7.841148017678692e-28,
+   "planted": true
+  },
+  {
+   "actor": "CA_1",
+   "role": "ca_auditor_id",
+   "n": 15,
+   "k": 15,
+   "risk": 0.6048125,
+   "lift": 50.270129870129864,
+   "share": 0.19480519480519481,
+   "q": 2.606927133150318e-26,
+   "planted": true
+  },
+  {
+   "actor": "CA_2",
+   "role": "ca_auditor_id",
+   "n": 15,
+   "k": 15,
+   "risk": 0.6048125,
+   "lift": 50.270129870129864,
+   "share": 0.19480519480519481,
+   "q": 2.606927133150318e-26,
+   "planted": true
+  },
+  {
+   "actor": "APPR_1",
+   "role": "approver_id",
+   "n": 15,
+   "k": 15,
+   "risk": 0.6048125,
+   "lift": 50.270129870129864,
+   "share": 0.19480519480519481,
+   "q": 2.606927133150318e-26,
+   "planted": true
+  },
+  {
+   "actor": "GUAR_1",
+   "role": "guarantor_id",
+   "n": 15,
+   "k": 15,
+   "risk": 0.6048125,
+   "lift": 50.270129870129864,
+   "share": 0.19480519480519481,
+   "q": 2.606927133150318e-26,
+   "planted": true
+  },
+  {
+   "actor": "GUAR_4",
+   "role": "guarantor_id",
+   "n": 15,
+   "k": 15,
+   "risk": 0.6048125,
+   "lift": 50.270129870129864,
+   "share": 0.19480519480519481,
+   "q": 2.606927133150318e-26,
+   "planted": true
+  },
+  {
+   "actor": "MULE_3",
+   "role": "primary_mule_account_id",
+   "n": 15,
+   "k": 15,
+   "risk": 0.6048125,
+   "lift": 50.270129870129864,
+   "share": 0.19480519480519481,
+   "q": 2.606927133150318e-26,
+   "planted": true
+  },
+  {
+   "actor": "MULE_5",
+   "role": "primary_mule_account_id",
+   "n": 14,
+   "k": 14,
+   "risk": 0.5883463541666667,
+   "lift": 48.901515151515156,
+   "share": 0.18181818181818182,
+   "q": 1.9698150710935107e-24,
+   "planted": true
+  },
+  {
+   "actor": "APPR_2",
+   "role": "approver_id",
+   "n": 13,
+   "k": 13,
+   "risk": 0.5704483695652174,
+   "lift": 47.413890457368716,
+   "share": 0.16883116883116883,
+   "q": 1.5008114827379128e-22,
+   "planted": true
+  },
+  {
+   "actor": "GUAR_2",
+   "role": "guarantor_id",
+   "n": 12,
+   "k": 12,
+   "risk": 0.5509232954545454,
+   "lift": 45.79102715466352,
+   "share": 0.15584415584415584,
+   "q": 1.0692237650674555e-20,
+   "planted": true
+  },
+  {
+   "actor": "MULE_4",
+   "role": "primary_mule_account_id",
+   "n": 12,
+   "k": 12,
+   "risk": 0.5509232954545454,
+   "lift": 45.79102715466352,
+   "share": 0.15584415584415584,
+   "q": 1.0692237650674555e-20,
+   "planted": true
+  },
+  {
+   "actor": "LVA_1",
+   "role": "lva_id",
+   "n": 11,
+   "k": 11,
+   "risk": 0.5295386904761905,
+   "lift": 44.013605442176875,
+   "share": 0.14285714285714285,
+   "q": 8.29458435931117e-19,
+   "planted": true
+  },
+  {
+   "actor": "LVA_2",
+   "role": "lva_id",
+   "n": 10,
+   "k": 10,
+   "risk": 0.5060156250000001,
+   "lift": 42.058441558441565,
+   "share": 0.12987012987012986,
+   "q": 5.745166655799945e-17,
+   "planted": true
+  },
+  {
+   "actor": "OPS_1",
+   "role": "disbursement_ops_id",
+   "n": 10,
+   "k": 10,
+   "risk": 0.5060156250000001,
+   "lift": 42.058441558441565,
+   "share": 0.12987012987012986,
+   "q": 5.745166655799945e-17,
+   "planted": true
+  },
+  {
+   "actor": "COLL_2",
+   "role": "collections_agent_id",
+   "n": 10,
+   "k": 10,
+   "risk": 0.5060156250000001,
+   "lift": 42.058441558441565,
+   "share": 0.12987012987012986,
+   "q": 5.745166655799945e-17,
+   "planted": true
+  },
+  {
+   "actor": "GUAR_3",
+   "role": "guarantor_id",
+   "n": 9,
+   "k": 9,
+   "risk": 0.4800164473684211,
+   "lift": 39.89747095010253,
+   "share": 0.11688311688311688,
+   "q": 4.093031532146899e-15,
+   "planted": true
+  },
+  {
+   "actor": "COLL_1",
+   "role": "collections_agent_id",
+   "n": 9,
+   "k": 9,
+   "risk": 0.4800164473684211,
+   "lift": 39.89747095010253,
+   "share": 0.11688311688311688,
+   "q": 4.093031532146899e-15,
+   "planted": true
+  },
+  {
+   "actor": "COLL_3",
+   "role": "collections_agent_id",
+   "n": 9,
+   "k": 9,
+   "risk": 0.4800164473684211,
+   "lift": 39.89747095010253,
+   "share": 0.11688311688311688,
+   "q": 4.093031532146899e-15,
+   "planted": true
+  },
+  {
+   "actor": "LVA_3",
+   "role": "lva_id",
+   "n": 7,
+   "k": 7,
+   "risk": 0.41884191176470587,
+   "lift": 34.81283422459893,
+   "share": 0.09090909090909091,
+   "q": 2.6991076240754045e-11,
+   "planted": true
+  },
+  {
+   "actor": "DSA_101",
+   "role": "dsa_id",
+   "n": 21,
+   "k": 9,
+   "risk": 0.2942036290322581,
+   "lift": 24.453288646837038,
+   "share": 0.11688311688311688,
+   "q": 9.63998728999804e-10,
+   "planted": true
+  },
+  {
+   "actor": "DSA_104",
+   "role": "dsa_id",
+   "n": 17,
+   "k": 8,
+   "risk": 0.30075231481481485,
+   "lift": 24.997594997594998,
+   "share": 0.1038961038961039,
+   "q": 6.569378906079513e-09,
+   "planted": true
+  },
+  {
+   "actor": "DSA_102",
+   "role": "dsa_id",
+   "n": 13,
+   "k": 7,
+   "risk": 0.3095788043478261,
+   "lift": 25.731225296442688,
+   "share": 0.09090909090909091,
+   "q": 3.825204637129883e-08,
+   "planted": true
+  },
+  {
+   "actor": "FVA_12",
+   "role": "fv_agent_id",
+   "n": 34,
+   "k": 8,
+   "risk": 0.18455255681818183,
+   "lift": 15.33943329397875,
+   "share": 0.1038961038961039,
+   "q": 3.7740358384216055e-06,
+   "planted": true
+  },
+  {
+   "actor": "UW_12",
+   "role": "underwriter_id",
+   "n": 91,
+   "k": 11,
+   "risk": 0.11010210396039605,
+   "lift": 9.151343705799151,
+   "share": 0.14285714285714285,
+   "q": 9.006431717482179e-06,
+   "planted": true
+  },
+  {
+   "actor": "UW_13",
+   "role": "underwriter_id",
+   "n": 73,
+   "k": 10,
+   "risk": 0.12193147590361447,
+   "lift": 10.134564230949774,
+   "share": 0.12987012987012986,
+   "q": 1.1500672361008225e-05,
+   "planted": true
+  },
+  {
+   "actor": "FVA_11",
+   "role": "fv_agent_id",
+   "n": 42,
+   "k": 8,
+   "risk": 0.15615985576923078,
+   "lift": 12.97952047952048,
+   "share": 0.1038961038961039,
+   "q": 2.0190470998159397e-05,
+   "planted": true
+  },
+  {
+   "actor": "FVA_13",
+   "role": "fv_agent_id",
+   "n": 30,
+   "k": 7,
+   "risk": 0.1780078125,
+   "lift": 14.795454545454545,
+   "share": 0.09090909090909091,
+   "q": 3.1604143905372635e-05,
+   "planted": true
+  },
+  {
+   "actor": "UW_11",
+   "role": "underwriter_id",
+   "n": 75,
+   "k": 9,
+   "risk": 0.10729779411764706,
+   "lift": 8.918258212375859,
+   "share": 0.11688311688311688,
+   "q": 0.00017020840117854322,
+   "planted": true
+  }
+ ],
+ "planted_recovered": 31,
+ "planted_total": 34,
+ "flag_total": 31,
+ "planted_full_counts": {
+  "DSA_101": [
+   31,
+   13
+  ],
+  "DSA_102": [
+   20,
+   11
+  ],
+  "DSA_103": [
+   25,
+   10
+  ],
+  "DSA_104": [
+   25,
+   11
+  ],
+  "DSA_105": [
+   18,
+   6
+  ],
+  "FVA_11": [
+   70,
+   14
+  ],
+  "FVA_12": [
+   64,
+   13
+  ],
+  "FVA_13": [
+   52,
+   12
+  ],
+  "FVA_14": [
+   72,
+   12
+  ],
+  "CA_1": [
+   26,
+   26
+  ],
+  "CA_2": [
+   31,
+   31
+  ],
+  "CA_3": [
+   33,
+   33
+  ],
+  "LVA_1": [
+   17,
+   17
+  ],
+  "LVA_2": [
+   20,
+   20
+  ],
+  "LVA_3": [
+   13,
+   13
+  ],
+  "UW_11": [
+   116,
+   16
+  ],
+  "UW_12": [
+   140,
+   20
+  ],
+  "UW_13": [
+   118,
+   17
+  ],
+  "APPR_1": [
+   26,
+   26
+  ],
+  "APPR_2": [
+   24,
+   24
+  ],
+  "OPS_1": [
+   20,
+   20
+  ],
+  "OPS_2": [
+   30,
+   30
+  ],
+  "GUAR_1": [
+   26,
+   26
+  ],
+  "GUAR_2": [
+   17,
+   17
+  ],
+  "GUAR_3": [
+   21,
+   21
+  ],
+  "GUAR_4": [
+   26,
+   26
+  ],
+  "MULE_1": [
+   28,
+   28
+  ],
+  "MULE_2": [
+   21,
+   21
+  ],
+  "MULE_3": [
+   27,
+   27
+  ],
+  "MULE_4": [
+   22,
+   22
+  ],
+  "MULE_5": [
+   22,
+   22
+  ],
+  "COLL_1": [
+   17,
+   17
+  ],
+  "COLL_2": [
+   17,
+   17
+  ],
+  "COLL_3": [
+   16,
+   16
+  ]
+ },
+ "planted_not_flagged": [
+  {
+   "actor": "DSA_103",
+   "role": "dsa_id",
+   "n": 14,
+   "k": 3,
+   "risk": 0.13001302083333333
+  },
+  {
+   "actor": "DSA_105",
+   "role": "dsa_id",
+   "n": 11,
+   "k": 2,
+   "risk": 0.10096726190476189
+  },
+  {
+   "actor": "FVA_14",
+   "role": "fv_agent_id",
+   "n": 47,
+   "k": 5,
+   "risk": 0.08983004385964911
+  }
+ ],
+ "n_cohorts": 6698,
+ "n_cohorts_sig": 440,
+ "cohorts_top": [
+  {
+   "size": 2,
+   "members": "CA_3 + GUAR_4",
+   "n": 10,
+   "k": 10,
+   "risk": 0.5060156250000001,
+   "lift": 42.058441558441565,
+   "interaction": 0.7427202781682327,
+   "q": 4.256500170158327e-16
+  },
+  {
+   "size": 2,
+   "members": "APPR_2 + OPS_2",
+   "n": 9,
+   "k": 9,
+   "risk": 0.4800164473684211,
+   "lift": 39.89747095010253,
+   "interaction": 0.7417344776099082,
+   "q": 1.1792900904334759e-14
+  },
+  {
+   "size": 2,
+   "members": "APPR_1 + OPS_2",
+   "n": 9,
+   "k": 9,
+   "risk": 0.4800164473684211,
+   "lift": 39.89747095010253,
+   "interaction": 0.7417344776099082,
+   "q": 1.1792900904334759e-14
+  },
+  {
+   "size": 2,
+   "members": "OPS_2 + COLL_3",
+   "n": 8,
+   "k": 8,
+   "risk": 0.45112847222222224,
+   "lift": 37.496392496392495,
+   "interaction": 0.6970959922585342,
+   "q": 4.900945830372886e-13
+  },
+  {
+   "size": 2,
+   "members": "CA_3 + OPS_2",
+   "n": 8,
+   "k": 8,
+   "risk": 0.45112847222222224,
+   "lift": 37.496392496392495,
+   "interaction": 0.6621579410289924,
+   "q": 4.900945830372886e-13
+  },
+  {
+   "size": 2,
+   "members": "LVA_1 + APPR_1",
+   "n": 8,
+   "k": 8,
+   "risk": 0.45112847222222224,
+   "lift": 37.496392496392495,
+   "interaction": 0.7458980629901371,
+   "q": 4.900945830372886e-13
+  },
+  {
+   "size": 2,
+   "members": "GUAR_1 + MULE_1",
+   "n": 7,
+   "k": 7,
+   "risk": 0.41884191176470587,
+   "lift": 34.81283422459893,
+   "interaction": 0.6245060732998643,
+   "q": 1.4377106179245135e-11
+  },
+  {
+   "size": 2,
+   "members": "CA_2 + GUAR_1",
+   "n": 7,
+   "k": 7,
+   "risk": 0.41884191176470587,
+   "lift": 34.81283422459893,
+   "interaction": 0.6925153031141154,
+   "q": 1.4377106179245135e-11
+  },
+  {
+   "size": 2,
+   "members": "LVA_1 + UW_12",
+   "n": 7,
+   "k": 7,
+   "risk": 0.41884191176470587,
+   "lift": 34.81283422459893,
+   "interaction": 0.7909562026299911,
+   "q": 1.4377106179245135e-11
+  },
+  {
+   "size": 2,
+   "members": "LVA_1 + MULE_1",
+   "n": 7,
+   "k": 7,
+   "risk": 0.41884191176470587,
+   "lift": 34.81283422459893,
+   "interaction": 0.6245060732998643,
+   "q": 1.4377106179245135e-11
+  },
+  {
+   "size": 2,
+   "members": "APPR_2 + MULE_1",
+   "n": 7,
+   "k": 7,
+   "risk": 0.41884191176470587,
+   "lift": 34.81283422459893,
+   "interaction": 0.6245060732998643,
+   "q": 1.4377106179245135e-11
+  },
+  {
+   "size": 2,
+   "members": "OPS_1 + COLL_2",
+   "n": 7,
+   "k": 7,
+   "risk": 0.41884191176470587,
+   "lift": 34.81283422459893,
+   "interaction": 0.8277252540664249,
+   "q": 1.4377106179245135e-11
+  }
+ ],
+ "cohorts_pure": 430,
+ "cohorts_interaction_gt1_2": 10,
+ "cohort_interaction_top": [
+  {
+   "members": "UW_49 + APPR_49",
+   "n": 5,
+   "k": 2,
+   "risk": 0.14135416666666664,
+   "maxmember": 0.025241815476190473,
+   "interaction": 5.6
+  },
+  {
+   "members": "APPR_33 + OPS_43",
+   "n": 7,
+   "k": 2,
+   "risk": 0.12472426470588234,
+   "maxmember": 0.022556515957446805,
+   "interaction": 5.529411764705882
+  },
+  {
+   "members": "UW_58 + APPR_45",
+   "n": 3,
+   "k": 2,
+   "risk": 0.16310096153846151,
+   "maxmember": 0.03805259146341463,
+   "interaction": 4.286198528562074
+  },
+  {
+   "members": "FVA_11 + UW_12",
+   "n": 5,
+   "k": 4,
+   "risk": 0.2746875,
+   "maxmember": 0.15615985576923078,
+   "interaction": 1.7590148162401382
+  },
+  {
+   "members": "FVA_14 + UW_11",
+   "n": 4,
+   "k": 2,
+   "risk": 0.15145089285714283,
+   "maxmember": 0.10729779411764706,
+   "interaction": 1.4115005261998579
+  }
+ ],
+ "networks": [
+  {
+   "size": 31,
+   "actors": [
+    "APPR_1",
+    "APPR_2",
+    "CA_1",
+    "CA_2",
+    "CA_3",
+    "COLL_1",
+    "COLL_2",
+    "COLL_3",
+    "DSA_101",
+    "DSA_102",
+    "DSA_104",
+    "FVA_11",
+    "FVA_12",
+    "FVA_13",
+    "GUAR_1",
+    "GUAR_2",
+    "GUAR_3",
+    "GUAR_4",
+    "LVA_1",
+    "LVA_2",
+    "LVA_3",
+    "MULE_1",
+    "MULE_2",
+    "MULE_3",
+    "MULE_4",
+    "MULE_5",
+    "OPS_1",
+    "OPS_2",
+    "UW_11",
+    "UW_12",
+    "UW_13"
+   ],
+   "roles": {
+    "ca_auditor_id": 3,
+    "guarantor_id": 4,
+    "lva_id": 3,
+    "primary_mule_account_id": 5,
+    "collections_agent_id": 3,
+    "underwriter_id": 3,
+    "dsa_id": 3,
+    "fv_agent_id": 3,
+    "disbursement_ops_id": 2,
+    "approver_id": 2
+   },
+   "apps": 392,
+   "fraud": 77,
+   "rate": 0.19642857142857142,
+   "archetypes": {
+    "Bust_Out": 26,
+    "Synthetic_Shell": 23,
+    "Collusive_Ring": 28
+   }
+  }
+ ],
+ "least": [
+  {
+   "actor": "APPR_41",
+   "role": "approver_id",
+   "n": 177,
+   "k": 0,
+   "risk": 0.0006433823529411765
+  },
+  {
+   "actor": "APPR_10",
+   "role": "approver_id",
+   "n": 171,
+   "k": 0,
+   "risk": 0.0006647099447513813
+  },
+  {
+   "actor": "APPR_34",
+   "role": "approver_id",
+   "n": 165,
+   "k": 0,
+   "risk": 0.0006875000000000001
+  },
+  {
+   "actor": "APPR_37",
+   "role": "approver_id",
+   "n": 164,
+   "k": 0,
+   "risk": 0.0006914511494252874
+  },
+  {
+   "actor": "APPR_19",
+   "role": "approver_id",
+   "n": 158,
+   "k": 0,
+   "risk": 0.0007161458333333334
+  }
+ ],
+ "eval": [
+  {
+   "variant": "All roles (investigation)",
+   "val_prauc": 1.0,
+   "test_prauc": 1.0,
+   "test_roc": 1.0,
+   "tp": 24,
+   "fp": 0,
+   "fn": 0,
+   "prec": 1.0,
+   "rec": 1.0,
+   "f1": 1.0,
+   "by_arch": {
+    "Synthetic_Shell": "7/7",
+    "Collusive_Ring": "15/15",
+    "Bust_Out": "2/2"
+   }
+  },
+  {
+   "variant": "Strict (no mule, no guarantor)",
+   "val_prauc": 0.8994728788866031,
+   "test_prauc": 0.9180051035287256,
+   "test_roc": 0.937067729419703,
+   "tp": 22,
+   "fp": 0,
+   "fn": 2,
+   "prec": 1.0,
+   "rec": 0.9166666666666666,
+   "f1": 0.9565217391304348,
+   "by_arch": {
+    "Synthetic_Shell": "7/7",
+    "Collusive_Ring": "15/15",
+    "Bust_Out": "0/2"
+   }
+  },
+  {
+   "variant": "Strict minus staff roles",
+   "val_prauc": 0.12703852753234438,
+   "test_prauc": 0.2893674904664747,
+   "test_roc": 0.8181933198380568,
+   "tp": 4,
+   "fp": 4,
+   "fn": 20,
+   "prec": 0.5,
+   "rec": 0.16666666666666666,
+   "f1": 0.25,
+   "by_arch": {
+    "Synthetic_Shell": "0/7",
+    "Collusive_Ring": "4/15",
+    "Bust_Out": "0/2"
+   }
+  }
+ ],
+ "card_app": "APP_100025",
+ "card": [
+  {
+   "role": "borrower_entity_id",
+   "actor": "ENT_1372718",
+   "fit_n": 0,
+   "fit_k": 0,
+   "risk": 0.01203125,
+   "flag": false
+  },
+  {
+   "role": "dsa_id",
+   "actor": "DSA_101",
+   "fit_n": 21,
+   "fit_k": 9,
+   "risk": 0.2942036290322581,
+   "flag": true
+  },
+  {
+   "role": "fv_agent_id",
+   "actor": "FVA_14",
+   "fit_n": 47,
+   "fit_k": 5,
+   "risk": 0.08983004385964911,
+   "flag": false
+  },
+  {
+   "role": "ca_auditor_id",
+   "actor": "CA_3",
+   "fit_n": 21,
+   "fit_k": 21,
+   "risk": 0.6813004032258064,
+   "flag": true
+  },
+  {
+   "role": "lva_id",
+   "actor": "LVA_3",
+   "fit_n": 7,
+   "fit_k": 7,
+   "risk": 0.41884191176470587,
+   "flag": true
+  },
+  {
+   "role": "underwriter_id",
+   "actor": "UW_12",
+   "fit_n": 91,
+   "fit_k": 11,
+   "risk": 0.11010210396039605,
+   "flag": true
+  },
+  {
+   "role": "approver_id",
+   "actor": "APPR_2",
+   "fit_n": 13,
+   "fit_k": 13,
+   "risk": 0.5704483695652174,
+   "flag": true
+  },
+  {
+   "role": "disbursement_ops_id",
+   "actor": "OPS_2",
+   "fit_n": 18,
+   "fit_k": 18,
+   "risk": 0.6471540178571429,
+   "flag": true
+  },
+  {
+   "role": "guarantor_id",
+   "actor": "GUAR_3",
+   "fit_n": 9,
+   "fit_k": 9,
+   "risk": 0.4800164473684211,
+   "flag": true
+  },
+  {
+   "role": "primary_mule_account_id",
+   "actor": "MULE_5",
+   "fit_n": 14,
+   "fit_k": 14,
+   "risk": 0.5883463541666667,
+   "flag": true
+  },
+  {
+   "role": "collections_agent_id",
+   "actor": "COLL_2",
+   "fit_n": 10,
+   "fit_k": 10,
+   "risk": 0.5060156250000001,
+   "flag": true
+  }
+ ],
+ "card_net": [
+  "APPR_1",
+  "APPR_2",
+  "CA_1",
+  "CA_2",
+  "CA_3",
+  "COLL_1",
+  "COLL_2",
+  "COLL_3",
+  "DSA_101",
+  "DSA_102",
+  "DSA_104",
+  "FVA_11",
+  "FVA_12",
+  "FVA_13",
+  "GUAR_1",
+  "GUAR_2",
+  "GUAR_3",
+  "GUAR_4",
+  "LVA_1",
+  "LVA_2",
+  "LVA_3",
+  "MULE_1",
+  "MULE_2",
+  "MULE_3",
+  "MULE_4",
+  "MULE_5",
+  "OPS_1",
+  "OPS_2",
+  "UW_11",
+  "UW_12",
+  "UW_13"
+ ]
+}

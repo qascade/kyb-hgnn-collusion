@@ -1,0 +1,656 @@
+{
+ "main": {
+  "8": {
+   "k": 8,
+   "rings": [
+    {
+     "cluster": 1,
+     "apps": 28,
+     "fraud": 28,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 7,
+      "Synthetic_Shell": 9,
+      "Bust_Out": 12
+     },
+     "actors": [
+      "CA_3",
+      "COLL_3"
+     ],
+     "planted": 2,
+     "non_planted": []
+    },
+    {
+     "cluster": 5,
+     "apps": 49,
+     "fraud": 49,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 21,
+      "Synthetic_Shell": 14,
+      "Bust_Out": 14
+     },
+     "actors": [
+      "APPR_1",
+      "APPR_2",
+      "CA_1",
+      "CA_2",
+      "COLL_1",
+      "COLL_2",
+      "LVA_1",
+      "LVA_2",
+      "LVA_3",
+      "OPS_1",
+      "OPS_2"
+     ],
+     "planted": 11,
+     "non_planted": []
+    }
+   ],
+   "fit_fraud_in_rings": "77/77",
+   "fit_clean_in_rings": 0,
+   "test_attached": {
+    "Collusive_Ring": "15/15",
+    "Synthetic_Shell": "6/7",
+    "Bust_Out": "0/2"
+   },
+   "test_clean_attached": 3,
+   "test_flagged_attached": "24/28",
+   "test_attached_ring_of": {
+    "1": {
+     "Collusive_Ring": 2,
+     "Synthetic_Shell": 2,
+     "Bust_Out": 0,
+     "clean": 0
+    },
+    "5": {
+     "Collusive_Ring": 13,
+     "Synthetic_Shell": 4,
+     "Bust_Out": 0,
+     "clean": 3
+    }
+   }
+  },
+  "12": {
+   "k": 12,
+   "rings": [
+    {
+     "cluster": 1,
+     "apps": 40,
+     "fraud": 40,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 18,
+      "Synthetic_Shell": 10,
+      "Bust_Out": 12
+     },
+     "actors": [
+      "APPR_1",
+      "APPR_2",
+      "CA_1",
+      "CA_2",
+      "COLL_1",
+      "COLL_2",
+      "LVA_1",
+      "LVA_2",
+      "LVA_3",
+      "OPS_1",
+      "OPS_2"
+     ],
+     "planted": 11,
+     "non_planted": []
+    },
+    {
+     "cluster": 10,
+     "apps": 13,
+     "fraud": 13,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 0,
+      "Synthetic_Shell": 4,
+      "Bust_Out": 9
+     },
+     "actors": [],
+     "planted": 0,
+     "non_planted": []
+    },
+    {
+     "cluster": 8,
+     "apps": 24,
+     "fraud": 24,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 10,
+      "Synthetic_Shell": 9,
+      "Bust_Out": 5
+     },
+     "actors": [
+      "CA_3",
+      "COLL_3"
+     ],
+     "planted": 2,
+     "non_planted": []
+    }
+   ],
+   "fit_fraud_in_rings": "77/77",
+   "fit_clean_in_rings": 0,
+   "test_attached": {
+    "Collusive_Ring": "15/15",
+    "Synthetic_Shell": "6/7",
+    "Bust_Out": "0/2"
+   },
+   "test_clean_attached": 4,
+   "test_flagged_attached": "25/28",
+   "test_attached_ring_of": {
+    "1": {
+     "Collusive_Ring": 10,
+     "Synthetic_Shell": 4,
+     "Bust_Out": 0,
+     "clean": 2
+    },
+    "10": {
+     "Collusive_Ring": 0,
+     "Synthetic_Shell": 0,
+     "Bust_Out": 0,
+     "clean": 2
+    },
+    "8": {
+     "Collusive_Ring": 5,
+     "Synthetic_Shell": 2,
+     "Bust_Out": 0,
+     "clean": 0
+    }
+   }
+  },
+  "16": {
+   "k": 16,
+   "rings": [
+    {
+     "cluster": 1,
+     "apps": 25,
+     "fraud": 25,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 9,
+      "Synthetic_Shell": 10,
+      "Bust_Out": 6
+     },
+     "actors": [
+      "CA_3",
+      "COLL_3"
+     ],
+     "planted": 2,
+     "non_planted": []
+    },
+    {
+     "cluster": 15,
+     "apps": 41,
+     "fraud": 41,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 19,
+      "Synthetic_Shell": 10,
+      "Bust_Out": 12
+     },
+     "actors": [
+      "APPR_1",
+      "APPR_2",
+      "CA_1",
+      "CA_2",
+      "COLL_1",
+      "COLL_2",
+      "LVA_1",
+      "LVA_2",
+      "LVA_3",
+      "OPS_1",
+      "OPS_2"
+     ],
+     "planted": 11,
+     "non_planted": []
+    },
+    {
+     "cluster": 13,
+     "apps": 11,
+     "fraud": 11,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 0,
+      "Synthetic_Shell": 3,
+      "Bust_Out": 8
+     },
+     "actors": [],
+     "planted": 0,
+     "non_planted": []
+    }
+   ],
+   "fit_fraud_in_rings": "77/77",
+   "fit_clean_in_rings": 0,
+   "test_attached": {
+    "Collusive_Ring": "15/15",
+    "Synthetic_Shell": "6/7",
+    "Bust_Out": "0/2"
+   },
+   "test_clean_attached": 3,
+   "test_flagged_attached": "24/28",
+   "test_attached_ring_of": {
+    "1": {
+     "Collusive_Ring": 5,
+     "Synthetic_Shell": 2,
+     "Bust_Out": 0,
+     "clean": 0
+    },
+    "15": {
+     "Collusive_Ring": 10,
+     "Synthetic_Shell": 4,
+     "Bust_Out": 0,
+     "clean": 1
+    },
+    "13": {
+     "Collusive_Ring": 0,
+     "Synthetic_Shell": 0,
+     "Bust_Out": 0,
+     "clean": 2
+    }
+   }
+  },
+  "20": {
+   "k": 20,
+   "rings": [
+    {
+     "cluster": 10,
+     "apps": 29,
+     "fraud": 29,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 18,
+      "Synthetic_Shell": 9,
+      "Bust_Out": 2
+     },
+     "actors": [
+      "APPR_1",
+      "APPR_2",
+      "CA_1",
+      "CA_2",
+      "COLL_1",
+      "COLL_2",
+      "LVA_1",
+      "LVA_2",
+      "LVA_3",
+      "OPS_1",
+      "OPS_2"
+     ],
+     "planted": 11,
+     "non_planted": []
+    },
+    {
+     "cluster": 11,
+     "apps": 24,
+     "fraud": 24,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 10,
+      "Synthetic_Shell": 10,
+      "Bust_Out": 4
+     },
+     "actors": [
+      "CA_3",
+      "COLL_3"
+     ],
+     "planted": 2,
+     "non_planted": []
+    },
+    {
+     "cluster": 7,
+     "apps": 15,
+     "fraud": 15,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 0,
+      "Synthetic_Shell": 4,
+      "Bust_Out": 11
+     },
+     "actors": [],
+     "planted": 0,
+     "non_planted": []
+    }
+   ],
+   "fit_fraud_in_rings": "68/77",
+   "fit_clean_in_rings": 0,
+   "test_attached": {
+    "Collusive_Ring": "15/15",
+    "Synthetic_Shell": "6/7",
+    "Bust_Out": "0/2"
+   },
+   "test_clean_attached": 3,
+   "test_flagged_attached": "24/28",
+   "test_attached_ring_of": {
+    "10": {
+     "Collusive_Ring": 10,
+     "Synthetic_Shell": 3,
+     "Bust_Out": 0,
+     "clean": 1
+    },
+    "11": {
+     "Collusive_Ring": 5,
+     "Synthetic_Shell": 2,
+     "Bust_Out": 0,
+     "clean": 0
+    },
+    "7": {
+     "Collusive_Ring": 0,
+     "Synthetic_Shell": 1,
+     "Bust_Out": 0,
+     "clean": 2
+    }
+   }
+  }
+ },
+ "hidden": {
+  "8": {
+   "k": 8,
+   "rings": [
+    {
+     "cluster": 1,
+     "apps": 64,
+     "fraud": 64,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 21,
+      "Synthetic_Shell": 17,
+      "Bust_Out": 26
+     },
+     "actors": [
+      "APPR_1",
+      "APPR_2",
+      "CA_2",
+      "CA_3",
+      "COLL_1",
+      "COLL_2",
+      "COLL_3",
+      "LVA_1",
+      "LVA_2",
+      "LVA_3",
+      "OPS_1",
+      "OPS_2"
+     ],
+     "planted": 12,
+     "non_planted": []
+    }
+   ],
+   "fit_fraud_in_rings": "64/77",
+   "fit_clean_in_rings": 0,
+   "test_attached": {
+    "Collusive_Ring": "14/15",
+    "Synthetic_Shell": "4/7",
+    "Bust_Out": "0/2"
+   },
+   "test_clean_attached": 5,
+   "test_flagged_attached": "22/22",
+   "test_attached_ring_of": {
+    "1": {
+     "Collusive_Ring": 14,
+     "Synthetic_Shell": 4,
+     "Bust_Out": 0,
+     "clean": 5
+    }
+   },
+   "hidden_apps_in_rings": "9/22",
+   "CA_1_in_ring": false,
+   "LVA_2_in_ring": true
+  },
+  "12": {
+   "k": 12,
+   "rings": [
+    {
+     "cluster": 1,
+     "apps": 19,
+     "fraud": 19,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 9,
+      "Synthetic_Shell": 5,
+      "Bust_Out": 5
+     },
+     "actors": [
+      "CA_2"
+     ],
+     "planted": 1,
+     "non_planted": []
+    },
+    {
+     "cluster": 11,
+     "apps": 36,
+     "fraud": 36,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 12,
+      "Synthetic_Shell": 12,
+      "Bust_Out": 12
+     },
+     "actors": [
+      "CA_3",
+      "COLL_3",
+      "LVA_2",
+      "OPS_2"
+     ],
+     "planted": 4,
+     "non_planted": []
+    }
+   ],
+   "fit_fraud_in_rings": "55/77",
+   "fit_clean_in_rings": 0,
+   "test_attached": {
+    "Collusive_Ring": "14/15",
+    "Synthetic_Shell": "4/7",
+    "Bust_Out": "0/2"
+   },
+   "test_clean_attached": 3,
+   "test_flagged_attached": "20/22",
+   "test_attached_ring_of": {
+    "1": {
+     "Collusive_Ring": 9,
+     "Synthetic_Shell": 2,
+     "Bust_Out": 0,
+     "clean": 1
+    },
+    "11": {
+     "Collusive_Ring": 5,
+     "Synthetic_Shell": 2,
+     "Bust_Out": 0,
+     "clean": 2
+    }
+   },
+   "hidden_apps_in_rings": "9/22",
+   "CA_1_in_ring": false,
+   "LVA_2_in_ring": true
+  },
+  "16": {
+   "k": 16,
+   "rings": [
+    {
+     "cluster": 1,
+     "apps": 24,
+     "fraud": 24,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 10,
+      "Synthetic_Shell": 11,
+      "Bust_Out": 3
+     },
+     "actors": [
+      "CA_3",
+      "COLL_3"
+     ],
+     "planted": 2,
+     "non_planted": []
+    },
+    {
+     "cluster": 14,
+     "apps": 14,
+     "fraud": 14,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 0,
+      "Synthetic_Shell": 0,
+      "Bust_Out": 14
+     },
+     "actors": [],
+     "planted": 0,
+     "non_planted": []
+    },
+    {
+     "cluster": 15,
+     "apps": 22,
+     "fraud": 22,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 9,
+      "Synthetic_Shell": 6,
+      "Bust_Out": 7
+     },
+     "actors": [
+      "CA_2"
+     ],
+     "planted": 1,
+     "non_planted": []
+    }
+   ],
+   "fit_fraud_in_rings": "60/77",
+   "fit_clean_in_rings": 0,
+   "test_attached": {
+    "Collusive_Ring": "13/15",
+    "Synthetic_Shell": "2/7",
+    "Bust_Out": "0/2"
+   },
+   "test_clean_attached": 1,
+   "test_flagged_attached": "16/22",
+   "test_attached_ring_of": {
+    "1": {
+     "Collusive_Ring": 5,
+     "Synthetic_Shell": 1,
+     "Bust_Out": 0,
+     "clean": 0
+    },
+    "14": {
+     "Collusive_Ring": 0,
+     "Synthetic_Shell": 0,
+     "Bust_Out": 0,
+     "clean": 0
+    },
+    "15": {
+     "Collusive_Ring": 8,
+     "Synthetic_Shell": 1,
+     "Bust_Out": 0,
+     "clean": 1
+    }
+   },
+   "hidden_apps_in_rings": "7/22",
+   "CA_1_in_ring": false,
+   "LVA_2_in_ring": false
+  },
+  "20": {
+   "k": 20,
+   "rings": [
+    {
+     "cluster": 1,
+     "apps": 23,
+     "fraud": 23,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 10,
+      "Synthetic_Shell": 11,
+      "Bust_Out": 2
+     },
+     "actors": [
+      "CA_3",
+      "COLL_3"
+     ],
+     "planted": 2,
+     "non_planted": []
+    },
+    {
+     "cluster": 7,
+     "apps": 10,
+     "fraud": 10,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 0,
+      "Synthetic_Shell": 2,
+      "Bust_Out": 8
+     },
+     "actors": [],
+     "planted": 0,
+     "non_planted": []
+    },
+    {
+     "cluster": 13,
+     "apps": 16,
+     "fraud": 16,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 9,
+      "Synthetic_Shell": 4,
+      "Bust_Out": 3
+     },
+     "actors": [
+      "CA_2"
+     ],
+     "planted": 1,
+     "non_planted": []
+    },
+    {
+     "cluster": 10,
+     "apps": 13,
+     "fraud": 13,
+     "rate": 1.0,
+     "arch": {
+      "Collusive_Ring": 0,
+      "Synthetic_Shell": 0,
+      "Bust_Out": 13
+     },
+     "actors": [],
+     "planted": 0,
+     "non_planted": []
+    }
+   ],
+   "fit_fraud_in_rings": "62/77",
+   "fit_clean_in_rings": 0,
+   "test_attached": {
+    "Collusive_Ring": "13/15",
+    "Synthetic_Shell": "1/7",
+    "Bust_Out": "0/2"
+   },
+   "test_clean_attached": 2,
+   "test_flagged_attached": "16/22",
+   "test_attached_ring_of": {
+    "1": {
+     "Collusive_Ring": 5,
+     "Synthetic_Shell": 1,
+     "Bust_Out": 0,
+     "clean": 0
+    },
+    "7": {
+     "Collusive_Ring": 0,
+     "Synthetic_Shell": 0,
+     "Bust_Out": 0,
+     "clean": 1
+    },
+    "13": {
+     "Collusive_Ring": 8,
+     "Synthetic_Shell": 0,
+     "Bust_Out": 0,
+     "clean": 1
+    },
+    "10": {
+     "Collusive_Ring": 0,
+     "Synthetic_Shell": 0,
+     "Bust_Out": 0,
+     "clean": 0
+    }
+   },
+   "hidden_apps_in_rings": "7/22",
+   "CA_1_in_ring": false,
+   "LVA_2_in_ring": false
+  }
+ }
+}

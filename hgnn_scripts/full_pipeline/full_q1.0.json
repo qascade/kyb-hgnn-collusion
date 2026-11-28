@@ -1,0 +1,139 @@
+{
+ "q": 1.0,
+ "n_features": 67,
+ "n_cond": 52,
+ "n_inputs": 84,
+ "models": {
+  "Logistic Regression": {
+   "test_prauc": 0.9999999999999999,
+   "test_roc": 1.0,
+   "tp": 19,
+   "fp": 0,
+   "f1": 0.8837209302325582,
+   "by_arch": {
+    "Collusive_Ring": 13,
+    "Synthetic_Shell": 5,
+    "Bust_Out": 1
+   }
+  },
+  "XGBoost (application only)": {
+   "test_prauc": 1.0,
+   "test_roc": 1.0,
+   "tp": 22,
+   "fp": 0,
+   "f1": 0.9565217391304348,
+   "by_arch": {
+    "Collusive_Ring": 13,
+    "Synthetic_Shell": 7,
+    "Bust_Out": 2
+   }
+  },
+  "Heterogeneous GNN": [
+   {
+    "test_prauc": 0.9999999999999998,
+    "test_roc": 1.0,
+    "tp": 22,
+    "fp": 0,
+    "f1": 0.9565217391304348,
+    "by_arch": {
+     "Collusive_Ring": 15,
+     "Synthetic_Shell": 6,
+     "Bust_Out": 1
+    },
+    "seed": 42,
+    "best_epoch": 2,
+    "rings": {
+     "linked": {
+      "Collusive_Ring": 15,
+      "Synthetic_Shell": 7,
+      "Bust_Out": 2
+     },
+     "clean_linked": 3,
+     "ring_members": [
+      "APPR_1",
+      "APPR_2",
+      "CA_1",
+      "CA_2",
+      "CA_3",
+      "COLL_1",
+      "COLL_2",
+      "COLL_3",
+      "DSA_102",
+      "LVA_1",
+      "LVA_2",
+      "LVA_3",
+      "OPS_1",
+      "OPS_2"
+     ],
+     "members_planted": 14,
+     "members_other": []
+    }
+   },
+   {
+    "test_prauc": 0.9999999999999998,
+    "test_roc": 1.0,
+    "tp": 24,
+    "fp": 1,
+    "f1": 0.9795918367346939,
+    "by_arch": {
+     "Collusive_Ring": 15,
+     "Synthetic_Shell": 7,
+     "Bust_Out": 2
+    },
+    "seed": 1,
+    "best_epoch": 1,
+    "rings": {
+     "linked": {
+      "Collusive_Ring": 0,
+      "Synthetic_Shell": 0,
+      "Bust_Out": 0
+     },
+     "clean_linked": 0,
+     "ring_members": [],
+     "members_planted": 0,
+     "members_other": []
+    }
+   },
+   {
+    "test_prauc": 0.9999999999999999,
+    "test_roc": 1.0,
+    "tp": 23,
+    "fp": 0,
+    "f1": 0.9787234042553191,
+    "by_arch": {
+     "Collusive_Ring": 15,
+     "Synthetic_Shell": 7,
+     "Bust_Out": 1
+    },
+    "seed": 2,
+    "best_epoch": 1,
+    "rings": {
+     "linked": {
+      "Collusive_Ring": 15,
+      "Synthetic_Shell": 7,
+      "Bust_Out": 2
+     },
+     "clean_linked": 0,
+     "ring_members": [
+      "APPR_1",
+      "APPR_2",
+      "CA_1",
+      "CA_2",
+      "CA_3",
+      "COLL_1",
+      "COLL_2",
+      "COLL_3",
+      "DSA_102",
+      "LVA_1",
+      "LVA_2",
+      "LVA_3",
+      "OPS_1",
+      "OPS_2"
+     ],
+     "members_planted": 14,
+     "members_other": []
+    }
+   }
+  ]
+ }
+}

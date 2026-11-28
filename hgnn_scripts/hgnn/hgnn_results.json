@@ -1,0 +1,1054 @@
+{
+ "runs": [
+  {
+   "val_prauc": 0.8990787633148248,
+   "test_prauc": 0.9082239215714127,
+   "test_roc": 0.9684126180836709,
+   "tp": 22,
+   "fp": 6,
+   "fn": 2,
+   "prec": 0.7857142857142857,
+   "rec": 0.9166666666666666,
+   "f1": 0.8461538461538461,
+   "threshold": 0.27389249205589294,
+   "by_arch": {
+    "Collusive_Ring": "15/15",
+    "Synthetic_Shell": "7/7",
+    "Bust_Out": "0/2"
+   },
+   "seed": 42,
+   "best_epoch": 208
+  },
+  {
+   "val_prauc": 0.9013175230566535,
+   "test_prauc": 0.9186967355503384,
+   "test_roc": 0.9602943657219973,
+   "tp": 22,
+   "fp": 2,
+   "fn": 2,
+   "prec": 0.9166666666666666,
+   "rec": 0.9166666666666666,
+   "f1": 0.9166666666666666,
+   "threshold": 0.9953345656394958,
+   "by_arch": {
+    "Collusive_Ring": "15/15",
+    "Synthetic_Shell": "7/7",
+    "Bust_Out": "0/2"
+   },
+   "seed": 1,
+   "best_epoch": 271
+  },
+  {
+   "val_prauc": 0.6156526235793431,
+   "test_prauc": 0.7638670696639127,
+   "test_roc": 0.931869939271255,
+   "tp": 16,
+   "fp": 1,
+   "fn": 8,
+   "prec": 0.9411764705882353,
+   "rec": 0.6666666666666666,
+   "f1": 0.7804878048780488,
+   "threshold": 0.9880399107933044,
+   "by_arch": {
+    "Collusive_Ring": "15/15",
+    "Synthetic_Shell": "1/7",
+    "Bust_Out": "0/2"
+   },
+   "seed": 2,
+   "best_epoch": 55
+  },
+  {
+   "val_prauc": 0.8480498506308939,
+   "test_prauc": 0.9020213059349118,
+   "test_roc": 0.9386386639676113,
+   "tp": 21,
+   "fp": 9,
+   "fn": 3,
+   "prec": 0.7,
+   "rec": 0.875,
+   "f1": 0.7777777777777778,
+   "threshold": 0.00498955138027668,
+   "by_arch": {
+    "Collusive_Ring": "15/15",
+    "Synthetic_Shell": "6/7",
+    "Bust_Out": "0/2"
+   },
+   "seed": 3,
+   "best_epoch": 397
+  },
+  {
+   "val_prauc": 0.7879484332871884,
+   "test_prauc": 0.7941894391581035,
+   "test_roc": 0.9513959176788124,
+   "tp": 19,
+   "fp": 5,
+   "fn": 5,
+   "prec": 0.7916666666666666,
+   "rec": 0.7916666666666666,
+   "f1": 0.7916666666666666,
+   "threshold": 0.9831180572509766,
+   "by_arch": {
+    "Collusive_Ring": "15/15",
+    "Synthetic_Shell": "4/7",
+    "Bust_Out": "0/2"
+   },
+   "seed": 4,
+   "best_epoch": 104
+  }
+ ],
+ "ring_by_k": {
+  "8": {
+   "size": 193,
+   "planted_in": 7,
+   "planted_total": 25,
+   "fit_apps": 6428,
+   "fit_fraud": 105,
+   "rate": 0.016334785314250155,
+   "non_planted": [
+    "FVA_10",
+    "FVA_100",
+    "FVA_101",
+    "FVA_102",
+    "FVA_103",
+    "FVA_104",
+    "FVA_105",
+    "FVA_106",
+    "FVA_107",
+    "FVA_108",
+    "FVA_109",
+    "FVA_110",
+    "FVA_111",
+    "FVA_112",
+    "FVA_113",
+    "FVA_114",
+    "FVA_115",
+    "FVA_116",
+    "FVA_117",
+    "FVA_118",
+    "FVA_119",
+    "FVA_120",
+    "FVA_121",
+    "FVA_122",
+    "FVA_123",
+    "FVA_124",
+    "FVA_125",
+    "FVA_126",
+    "FVA_127",
+    "FVA_128",
+    "FVA_129",
+    "FVA_130",
+    "FVA_131",
+    "FVA_132",
+    "FVA_133",
+    "FVA_134",
+    "FVA_135",
+    "FVA_136",
+    "FVA_137",
+    "FVA_138",
+    "FVA_139",
+    "FVA_140",
+    "FVA_141",
+    "FVA_142",
+    "FVA_143",
+    "FVA_144",
+    "FVA_145",
+    "FVA_146",
+    "FVA_147",
+    "FVA_148",
+    "FVA_149",
+    "FVA_15",
+    "FVA_150",
+    "FVA_151",
+    "FVA_152",
+    "FVA_153",
+    "FVA_154",
+    "FVA_155",
+    "FVA_156",
+    "FVA_157",
+    "FVA_158",
+    "FVA_159",
+    "FVA_16",
+    "FVA_160",
+    "FVA_161",
+    "FVA_162",
+    "FVA_163",
+    "FVA_164",
+    "FVA_165",
+    "FVA_166",
+    "FVA_167",
+    "FVA_168",
+    "FVA_169",
+    "FVA_17",
+    "FVA_170",
+    "FVA_171",
+    "FVA_172",
+    "FVA_173",
+    "FVA_174",
+    "FVA_175",
+    "FVA_176",
+    "FVA_177",
+    "FVA_178",
+    "FVA_179",
+    "FVA_18",
+    "FVA_180",
+    "FVA_181",
+    "FVA_182",
+    "FVA_183",
+    "FVA_184",
+    "FVA_185",
+    "FVA_186",
+    "FVA_187",
+    "FVA_188",
+    "FVA_189",
+    "FVA_19",
+    "FVA_190",
+    "FVA_191",
+    "FVA_192",
+    "FVA_193",
+    "FVA_194",
+    "FVA_195",
+    "FVA_196",
+    "FVA_197",
+    "FVA_198",
+    "FVA_199",
+    "FVA_20",
+    "FVA_21",
+    "FVA_22",
+    "FVA_23",
+    "FVA_24",
+    "FVA_25",
+    "FVA_26",
+    "FVA_27",
+    "FVA_28",
+    "FVA_29",
+    "FVA_30",
+    "FVA_31",
+    "FVA_32",
+    "FVA_33",
+    "FVA_34",
+    "FVA_35",
+    "FVA_36",
+    "FVA_37",
+    "FVA_38",
+    "FVA_39",
+    "FVA_40",
+    "FVA_41",
+    "FVA_42",
+    "FVA_43",
+    "FVA_44",
+    "FVA_45",
+    "FVA_46",
+    "FVA_47",
+    "FVA_48",
+    "FVA_49",
+    "FVA_50",
+    "FVA_51",
+    "FVA_52",
+    "FVA_53",
+    "FVA_54",
+    "FVA_55",
+    "FVA_56",
+    "FVA_57",
+    "FVA_58",
+    "FVA_59",
+    "FVA_60",
+    "FVA_61",
+    "FVA_62",
+    "FVA_63",
+    "FVA_64",
+    "FVA_65",
+    "FVA_66",
+    "FVA_67",
+    "FVA_68",
+    "FVA_69",
+    "FVA_70",
+    "FVA_71",
+    "FVA_72",
+    "FVA_73",
+    "FVA_74",
+    "FVA_75",
+    "FVA_76",
+    "FVA_77",
+    "FVA_78",
+    "FVA_79",
+    "FVA_80",
+    "FVA_81",
+    "FVA_82",
+    "FVA_83",
+    "FVA_84",
+    "FVA_85",
+    "FVA_86",
+    "FVA_87",
+    "FVA_88",
+    "FVA_89",
+    "FVA_90",
+    "FVA_91",
+    "FVA_92",
+    "FVA_93",
+    "FVA_94",
+    "FVA_95",
+    "FVA_96",
+    "FVA_97",
+    "FVA_98",
+    "FVA_99"
+   ],
+   "planted_missing": [
+    "APPR_1",
+    "APPR_2",
+    "CA_1",
+    "CA_2",
+    "CA_3",
+    "COLL_1",
+    "COLL_2",
+    "COLL_3",
+    "DSA_101",
+    "DSA_102",
+    "DSA_103",
+    "DSA_104",
+    "DSA_105",
+    "OPS_1",
+    "OPS_2",
+    "UW_11",
+    "UW_12",
+    "UW_13"
+   ]
+  },
+  "12": {
+   "size": 72,
+   "planted_in": 5,
+   "planted_total": 25,
+   "fit_apps": 631,
+   "fit_fraud": 64,
+   "rate": 0.10142630744849446,
+   "non_planted": [
+    "DSA_127",
+    "DSA_163",
+    "DSA_180",
+    "DSA_186",
+    "DSA_187",
+    "DSA_200",
+    "DSA_210",
+    "DSA_214",
+    "DSA_228",
+    "DSA_243",
+    "DSA_253",
+    "DSA_268",
+    "DSA_269",
+    "DSA_276",
+    "DSA_290",
+    "DSA_305",
+    "DSA_307",
+    "DSA_329",
+    "DSA_342",
+    "DSA_354",
+    "DSA_378",
+    "DSA_384",
+    "DSA_386",
+    "DSA_413",
+    "DSA_415",
+    "DSA_420",
+    "DSA_439",
+    "DSA_440",
+    "DSA_441",
+    "DSA_443",
+    "DSA_448",
+    "DSA_464",
+    "DSA_472",
+    "DSA_485",
+    "DSA_489",
+    "DSA_501",
+    "DSA_530",
+    "DSA_545",
+    "DSA_549",
+    "DSA_564",
+    "DSA_569",
+    "DSA_599",
+    "DSA_611",
+    "DSA_619",
+    "DSA_648",
+    "DSA_649",
+    "DSA_653",
+    "DSA_678",
+    "DSA_690",
+    "DSA_691",
+    "DSA_693",
+    "DSA_706",
+    "DSA_726",
+    "DSA_780",
+    "DSA_796",
+    "DSA_805",
+    "DSA_810",
+    "DSA_814",
+    "DSA_828",
+    "DSA_829",
+    "DSA_832",
+    "DSA_840",
+    "DSA_845",
+    "DSA_855",
+    "DSA_865",
+    "DSA_891",
+    "DSA_893"
+   ],
+   "planted_missing": [
+    "APPR_1",
+    "APPR_2",
+    "CA_1",
+    "CA_2",
+    "CA_3",
+    "COLL_1",
+    "COLL_2",
+    "DSA_105",
+    "FVA_11",
+    "FVA_12",
+    "FVA_13",
+    "FVA_14",
+    "LVA_1",
+    "LVA_2",
+    "LVA_3",
+    "OPS_1",
+    "OPS_2",
+    "UW_11",
+    "UW_12",
+    "UW_13"
+   ]
+  },
+  "16": {
+   "size": 8,
+   "planted_in": 8,
+   "planted_total": 25,
+   "fit_apps": 107,
+   "fit_fraud": 107,
+   "rate": 1.0,
+   "non_planted": [],
+   "planted_missing": [
+    "APPR_1",
+    "APPR_2",
+    "DSA_101",
+    "DSA_102",
+    "DSA_103",
+    "DSA_104",
+    "DSA_105",
+    "FVA_11",
+    "FVA_12",
+    "FVA_13",
+    "FVA_14",
+    "LVA_1",
+    "LVA_2",
+    "LVA_3",
+    "UW_11",
+    "UW_12",
+    "UW_13"
+   ]
+  },
+  "20": {
+   "size": 8,
+   "planted_in": 8,
+   "planted_total": 25,
+   "fit_apps": 107,
+   "fit_fraud": 107,
+   "rate": 1.0,
+   "non_planted": [],
+   "planted_missing": [
+    "APPR_1",
+    "APPR_2",
+    "DSA_101",
+    "DSA_102",
+    "DSA_103",
+    "DSA_104",
+    "DSA_105",
+    "FVA_11",
+    "FVA_12",
+    "FVA_13",
+    "FVA_14",
+    "LVA_1",
+    "LVA_2",
+    "LVA_3",
+    "UW_11",
+    "UW_12",
+    "UW_13"
+   ]
+  }
+ },
+ "ring12_members": [
+  {
+   "actor": "DSA_101",
+   "role": "dsa_id",
+   "n": 21,
+   "k": 9
+  },
+  {
+   "actor": "DSA_102",
+   "role": "dsa_id",
+   "n": 13,
+   "k": 7
+  },
+  {
+   "actor": "DSA_103",
+   "role": "dsa_id",
+   "n": 14,
+   "k": 3
+  },
+  {
+   "actor": "DSA_104",
+   "role": "dsa_id",
+   "n": 17,
+   "k": 8
+  },
+  {
+   "actor": "DSA_127",
+   "role": "dsa_id",
+   "n": 7,
+   "k": 0
+  },
+  {
+   "actor": "DSA_163",
+   "role": "dsa_id",
+   "n": 12,
+   "k": 0
+  },
+  {
+   "actor": "DSA_180",
+   "role": "dsa_id",
+   "n": 11,
+   "k": 0
+  },
+  {
+   "actor": "DSA_186",
+   "role": "dsa_id",
+   "n": 6,
+   "k": 0
+  },
+  {
+   "actor": "DSA_187",
+   "role": "dsa_id",
+   "n": 13,
+   "k": 1
+  },
+  {
+   "actor": "DSA_200",
+   "role": "dsa_id",
+   "n": 10,
+   "k": 1
+  },
+  {
+   "actor": "DSA_210",
+   "role": "dsa_id",
+   "n": 13,
+   "k": 1
+  },
+  {
+   "actor": "DSA_214",
+   "role": "dsa_id",
+   "n": 7,
+   "k": 0
+  },
+  {
+   "actor": "DSA_228",
+   "role": "dsa_id",
+   "n": 6,
+   "k": 0
+  },
+  {
+   "actor": "DSA_243",
+   "role": "dsa_id",
+   "n": 9,
+   "k": 0
+  },
+  {
+   "actor": "DSA_253",
+   "role": "dsa_id",
+   "n": 2,
+   "k": 0
+  },
+  {
+   "actor": "DSA_268",
+   "role": "dsa_id",
+   "n": 7,
+   "k": 0
+  },
+  {
+   "actor": "DSA_269",
+   "role": "dsa_id",
+   "n": 8,
+   "k": 0
+  },
+  {
+   "actor": "DSA_276",
+   "role": "dsa_id",
+   "n": 9,
+   "k": 0
+  },
+  {
+   "actor": "DSA_290",
+   "role": "dsa_id",
+   "n": 7,
+   "k": 2
+  },
+  {
+   "actor": "DSA_305",
+   "role": "dsa_id",
+   "n": 8,
+   "k": 1
+  },
+  {
+   "actor": "DSA_307",
+   "role": "dsa_id",
+   "n": 9,
+   "k": 0
+  },
+  {
+   "actor": "DSA_329",
+   "role": "dsa_id",
+   "n": 8,
+   "k": 1
+  },
+  {
+   "actor": "DSA_342",
+   "role": "dsa_id",
+   "n": 9,
+   "k": 1
+  },
+  {
+   "actor": "DSA_354",
+   "role": "dsa_id",
+   "n": 5,
+   "k": 0
+  },
+  {
+   "actor": "DSA_378",
+   "role": "dsa_id",
+   "n": 11,
+   "k": 1
+  },
+  {
+   "actor": "DSA_384",
+   "role": "dsa_id",
+   "n": 9,
+   "k": 0
+  },
+  {
+   "actor": "DSA_386",
+   "role": "dsa_id",
+   "n": 8,
+   "k": 0
+  },
+  {
+   "actor": "DSA_413",
+   "role": "dsa_id",
+   "n": 10,
+   "k": 0
+  },
+  {
+   "actor": "DSA_415",
+   "role": "dsa_id",
+   "n": 10,
+   "k": 1
+  },
+  {
+   "actor": "DSA_420",
+   "role": "dsa_id",
+   "n": 11,
+   "k": 1
+  },
+  {
+   "actor": "DSA_439",
+   "role": "dsa_id",
+   "n": 10,
+   "k": 0
+  },
+  {
+   "actor": "DSA_440",
+   "role": "dsa_id",
+   "n": 17,
+   "k": 0
+  },
+  {
+   "actor": "DSA_441",
+   "role": "dsa_id",
+   "n": 7,
+   "k": 0
+  },
+  {
+   "actor": "DSA_443",
+   "role": "dsa_id",
+   "n": 6,
+   "k": 0
+  },
+  {
+   "actor": "DSA_448",
+   "role": "dsa_id",
+   "n": 6,
+   "k": 1
+  },
+  {
+   "actor": "DSA_464",
+   "role": "dsa_id",
+   "n": 4,
+   "k": 0
+  },
+  {
+   "actor": "DSA_472",
+   "role": "dsa_id",
+   "n": 11,
+   "k": 0
+  },
+  {
+   "actor": "DSA_485",
+   "role": "dsa_id",
+   "n": 10,
+   "k": 0
+  },
+  {
+   "actor": "DSA_489",
+   "role": "dsa_id",
+   "n": 7,
+   "k": 0
+  },
+  {
+   "actor": "DSA_501",
+   "role": "dsa_id",
+   "n": 3,
+   "k": 0
+  },
+  {
+   "actor": "DSA_530",
+   "role": "dsa_id",
+   "n": 10,
+   "k": 0
+  },
+  {
+   "actor": "DSA_545",
+   "role": "dsa_id",
+   "n": 8,
+   "k": 1
+  },
+  {
+   "actor": "DSA_549",
+   "role": "dsa_id",
+   "n": 6,
+   "k": 0
+  },
+  {
+   "actor": "DSA_564",
+   "role": "dsa_id",
+   "n": 8,
+   "k": 1
+  },
+  {
+   "actor": "DSA_569",
+   "role": "dsa_id",
+   "n": 6,
+   "k": 0
+  },
+  {
+   "actor": "DSA_599",
+   "role": "dsa_id",
+   "n": 7,
+   "k": 1
+  },
+  {
+   "actor": "DSA_611",
+   "role": "dsa_id",
+   "n": 8,
+   "k": 1
+  },
+  {
+   "actor": "DSA_619",
+   "role": "dsa_id",
+   "n": 3,
+   "k": 1
+  },
+  {
+   "actor": "DSA_648",
+   "role": "dsa_id",
+   "n": 9,
+   "k": 0
+  },
+  {
+   "actor": "DSA_649",
+   "role": "dsa_id",
+   "n": 5,
+   "k": 1
+  },
+  {
+   "actor": "DSA_653",
+   "role": "dsa_id",
+   "n": 8,
+   "k": 0
+  },
+  {
+   "actor": "DSA_678",
+   "role": "dsa_id",
+   "n": 8,
+   "k": 1
+  },
+  {
+   "actor": "DSA_690",
+   "role": "dsa_id",
+   "n": 4,
+   "k": 0
+  },
+  {
+   "actor": "DSA_691",
+   "role": "dsa_id",
+   "n": 9,
+   "k": 1
+  },
+  {
+   "actor": "DSA_693",
+   "role": "dsa_id",
+   "n": 4,
+   "k": 0
+  },
+  {
+   "actor": "DSA_706",
+   "role": "dsa_id",
+   "n": 5,
+   "k": 0
+  },
+  {
+   "actor": "DSA_726",
+   "role": "dsa_id",
+   "n": 7,
+   "k": 0
+  },
+  {
+   "actor": "DSA_780",
+   "role": "dsa_id",
+   "n": 12,
+   "k": 1
+  },
+  {
+   "actor": "DSA_796",
+   "role": "dsa_id",
+   "n": 14,
+   "k": 1
+  },
+  {
+   "actor": "DSA_805",
+   "role": "dsa_id",
+   "n": 10,
+   "k": 0
+  },
+  {
+   "actor": "DSA_810",
+   "role": "dsa_id",
+   "n": 12,
+   "k": 1
+  },
+  {
+   "actor": "DSA_814",
+   "role": "dsa_id",
+   "n": 12,
+   "k": 1
+  },
+  {
+   "actor": "DSA_828",
+   "role": "dsa_id",
+   "n": 6,
+   "k": 1
+  },
+  {
+   "actor": "DSA_829",
+   "role": "dsa_id",
+   "n": 11,
+   "k": 1
+  },
+  {
+   "actor": "DSA_832",
+   "role": "dsa_id",
+   "n": 4,
+   "k": 0
+  },
+  {
+   "actor": "DSA_840",
+   "role": "dsa_id",
+   "n": 12,
+   "k": 1
+  },
+  {
+   "actor": "DSA_845",
+   "role": "dsa_id",
+   "n": 5,
+   "k": 1
+  },
+  {
+   "actor": "DSA_855",
+   "role": "dsa_id",
+   "n": 9,
+   "k": 0
+  },
+  {
+   "actor": "DSA_865",
+   "role": "dsa_id",
+   "n": 7,
+   "k": 0
+  },
+  {
+   "actor": "DSA_891",
+   "role": "dsa_id",
+   "n": 10,
+   "k": 0
+  },
+  {
+   "actor": "DSA_893",
+   "role": "dsa_id",
+   "n": 12,
+   "k": 0
+  },
+  {
+   "actor": "COLL_3",
+   "role": "collections_agent_id",
+   "n": 9,
+   "k": 9
+  }
+ ],
+ "cluster_stats12": [
+  {
+   "cluster": 11,
+   "actors": 72,
+   "n": 631,
+   "k": 64,
+   "rate": 0.10142630744849446
+  },
+  {
+   "cluster": 10,
+   "actors": 44,
+   "n": 1410,
+   "k": 88,
+   "rate": 0.062411347517730496
+  },
+  {
+   "cluster": 6,
+   "actors": 46,
+   "n": 2077,
+   "k": 46,
+   "rate": 0.022147327876745306
+  },
+  {
+   "cluster": 5,
+   "actors": 92,
+   "n": 6428,
+   "k": 105,
+   "rate": 0.016334785314250155
+  }
+ ],
+ "attach": {
+  "fraud_attached": {
+   "Collusive_Ring": "13/15",
+   "Synthetic_Shell": "1/7",
+   "Bust_Out": "1/2"
+  },
+  "clean_attached": 165,
+  "clean_total": 1976,
+  "flagged_and_attached": 14,
+  "flagged": 28,
+  "clean_attached_flagged": 0
+ },
+ "card": {
+  "app": "APP_100025",
+  "score": 1.0,
+  "archetype": "Collusive_Ring",
+  "actors": [
+   {
+    "role": "borrower_entity_id",
+    "actor": "ENT_1372718",
+    "in_ring": false
+   },
+   {
+    "role": "dsa_id",
+    "actor": "DSA_101",
+    "in_ring": true
+   },
+   {
+    "role": "fv_agent_id",
+    "actor": "FVA_14",
+    "in_ring": false
+   },
+   {
+    "role": "ca_auditor_id",
+    "actor": "CA_3",
+    "in_ring": false
+   },
+   {
+    "role": "lva_id",
+    "actor": "LVA_3",
+    "in_ring": false
+   },
+   {
+    "role": "underwriter_id",
+    "actor": "UW_12",
+    "in_ring": false
+   },
+   {
+    "role": "approver_id",
+    "actor": "APPR_2",
+    "in_ring": false
+   },
+   {
+    "role": "disbursement_ops_id",
+    "actor": "OPS_2",
+    "in_ring": false
+   },
+   {
+    "role": "collections_agent_id",
+    "actor": "COLL_2",
+    "in_ring": false
+   }
+  ]
+ },
+ "hidden": {
+  "hidden_apps": 22,
+  "hidden_fraud": 22,
+  "count_CA_1": "0/0 visible labels",
+  "count_LVA_2": "0/0 visible labels",
+  "eval": {
+   "val_prauc": 0.620875073143694,
+   "test_prauc": 0.8020119912076613,
+   "test_roc": 0.9186698717948718,
+   "tp": 17,
+   "fp": 5,
+   "fn": 7,
+   "prec": 0.7727272727272727,
+   "rec": 0.7083333333333334,
+   "f1": 0.7391304347826086,
+   "threshold": 0.9542940258979797,
+   "by_arch": {
+    "Collusive_Ring": "13/15",
+    "Synthetic_Shell": "4/7",
+    "Bust_Out": "0/2"
+   }
+  },
+  "ring_by_k": {
+   "8": {
+    "CA_1": false,
+    "LVA_2": false,
+    "size": 193,
+    "planted_in": 7
+   },
+   "12": {
+    "CA_1": false,
+    "LVA_2": false,
+    "size": 104,
+    "planted_in": 5
+   },
+   "16": {
+    "CA_1": false,
+    "LVA_2": true,
+    "size": 5,
+    "planted_in": 5
+   },
+   "20": {
+    "CA_1": false,
+    "LVA_2": false,
+    "size": 3,
+    "planted_in": 3
+   }
+  },
+  "test_linked": {
+   "n": 9,
+   "fraud": 9,
+   "caught": 5
+  }
+ }
+}
