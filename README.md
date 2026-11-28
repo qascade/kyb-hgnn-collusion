@@ -26,7 +26,7 @@ guides/
   KYB_HGNN_Study_Guide.pdf/.tex    Full study guide: data, statistics, graphs, model, training, rings, results
   KYB_Slide5_Data_Flow_Guide.pdf/.tex  Slide 5 (end-to-end flow) mapped to notebook cells, with speaking notes
 report/
-  KYB_FML_Report_LaTeX_Source.pdf  Course report (describes the earlier GraphSAGE stage; see below)
+  KYB_FML_Report_LaTeX_Source.pdf  Course report
 ```
 
 The earlier GraphSAGE work, old decks, old guides and the original proposal documents are on the
@@ -101,9 +101,3 @@ To reproduce the lookup baseline (also needs `scipy` and `networkx`): `cd code/s
 - **Known people only.** Actors not seen in training have no node, and no test held out whole actors or rings.
 - **Bust Out fraud** links to other frauds only through mule accounts, which are excluded, so it is not detected.
 - **Signal quality is simulated**, not measured from real upstream systems.
-
-## Note on the report
-
-The course report describes the earlier stage of the project: an application-level GraphSAGE model
-(test PR-AUC 0.762, 17 of 24 frauds caught with 1 false alarm). The heterogeneous GNN in this repository is the
-follow-up work; the report's future-work section names heterogeneous relation types as the next step.
